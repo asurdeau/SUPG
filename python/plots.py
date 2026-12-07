@@ -14,6 +14,8 @@ import solutions
 def getSchemeKeys(params):
     schemeChoice = params["scheme_choice"]
     spacePolynOrder, nbSubTimeSteps, nbCorrections = params["order"].values()
+    modificationChoice = params["modifcation_choice"]
+    basisChoice = params["basis_choice"]
 
     if spacePolynOrder == 0:
         if (schemeChoice == -1):
@@ -32,12 +34,15 @@ def getSchemeKeys(params):
             scheme_name = "SUPG modifié optim"
             scheme_short = "optModSUPG_"
     else :
-        if schemeChoice == 2 :
-            scheme_name = f"SUPG ordre (P{spacePolynOrder}, M{nbSubTimeSteps}, C{nbCorrections})"
-            scheme_short = f"SUPG_P{spacePolynOrder}M{nbSubTimeSteps}C{nbCorrections}_"
-        elif schemeChoice == 4 :
-            scheme_name = f"SUPG modifié ordre (P{spacePolynOrder}, M{nbSubTimeSteps}, C{nbCorrections})"
-            scheme_short = f"modSUPG_P{spacePolynOrder}M{nbSubTimeSteps}C{nbCorrections}_"
+        if modificationChoice == "" :
+            scheme_name = f"SUPG {basisChoice} (P{spacePolynOrder}, M{nbSubTimeSteps}, C{nbCorrections})"
+            scheme_short = f"SUPG_{basisChoice}_P{spacePolynOrder}M{nbSubTimeSteps}C{nbCorrections}_"
+        elif modificationChoice == "GlobalFlux" :
+            scheme_name = f"SUPG {basisChoice} Global Flux (P{spacePolynOrder}, M{nbSubTimeSteps}, C{nbCorrections})"
+            scheme_short = f"SUPG_{basisChoice}_GFq_P{spacePolynOrder}M{nbSubTimeSteps}C{nbCorrections}_"
+        else :
+            scheme_name = f"SUPG {basisChoice} {modificationChoice} (P{spacePolynOrder}, M{nbSubTimeSteps}, C{nbCorrections})"
+            scheme_short = f"SUPG_{basisChoice}_{modificationChoice}_P{spacePolynOrder}M{nbSubTimeSteps}C{nbCorrections}_"
     
     return scheme_name, scheme_short
 
@@ -143,37 +148,47 @@ def choicePrints(params):
 
 
 
-def getVisualisationGrid(params):
+def getVisualisationGrid(grid, params):
     spacePolynOrder = params["order"]["space_polyn_order"]
     xL, xR, yL, yR = params["grid_parameters"]["domain_parameters"].values()
     Nx, Ny, nGhost = params["grid_parameters"]["mesh_parameters"].values()
     nVis = params["plot_parameters"]["number_visualisation_points"]
+    basisChoice = params["basis_choice"]
 
-    # Grille de visualisation
-    if spacePolynOrder == 0:
-        nVis = 1
+    if spacePolynOrder == 0 :
+        return grid.validGrid
 
-    xCoord = np.linspace(xL, xR, Nx * nVis + 1)
-    yCoord = np.linspace(yL, yR, Ny * nVis + 1)
-    X, Y = np.meshgrid(xCoord, yCoord, indexing="ij")
+    if basisChoice == "basic" and nVis != 0 :
+        # Grille de visualisation
+        if spacePolynOrder == 0 :
+            nVis = 1
 
-    return X, Y
+        xCoord = np.linspace(xL, xR, Nx * nVis + 1)
+        yCoord = np.linspace(yL, yR, Ny * nVis + 1)
+        X_vis, Y_vis = np.meshgrid(xCoord, yCoord, indexing="ij")
+    else : 
+        X, Y = grid.validGrid
+        X_vis = X.transpose(0, 2, 1, 3).reshape((Nx+1) * spacePolynOrder, (Ny+1) * spacePolynOrder)[:Nx * spacePolynOrder + 1, :Ny * spacePolynOrder + 1]
+        Y_vis = Y.transpose(0, 2, 1, 3).reshape((Nx+1) * spacePolynOrder, (Ny+1) * spacePolynOrder)[:Nx * spacePolynOrder + 1, :Ny * spacePolynOrder + 1]
+
+    return X_vis, Y_vis
 
 
 
 
-
+# ICI X ET Y REPRESENTENT LA GRILLE DE VISUALISATION !!! PAS CELLE DE gridOp
 def makeSolutionsPlots(X, Y, q, q_prep, time, i_obs, params, h, pdf_writers, gif_writers):
     simulationChoice = params["simulation_choice"]
     spacePolynOrder = params["order"]["space_polyn_order"]
 
-    # Plot ou non de la solution exacte
+    # Plot ou non de la solution exacte : oui si c'est le flux oblique ou le vortex initial
     do_exact_pdf_plot = False
     do_exact_gif_plot = False
     if (simulationChoice == 2 or (simulationChoice == 3 and time < 1.e-14)):
         do_exact_pdf_plot = (params["plot_parameters"]["do_exact_pdf_plot"] == "y")
         do_exact_gif_plot = (params["plot_parameters"]["do_exact_gif_plot"] == "y")
 
+    # calcul de la solution exacte si on la plot ou si on fait le plot de l'écart
     q_exact = []
     if do_exact_pdf_plot or do_exact_gif_plot or i_obs == 3 :
         q_exact = solutions.getSolution(time, X, Y, simulationChoice, params["solution_parameters"])
@@ -284,6 +299,7 @@ def makeSolutions2DPlots(X, Y, q, do_exact_plot, q_exact, time, params, h, pdf_w
     do_pdf_plot = (plot_params["do_pdf_plot"] == "y")
     do_gif_plot = (plot_params["do_gif_plot"] == "y")
     CFL = params["time_parameters"]["CFL_number"]
+    plot_type = plot_params["plot_type"]
 
     numLevels = plot_params["levels"]
 
@@ -301,11 +317,15 @@ def makeSolutions2DPlots(X, Y, q, do_exact_plot, q_exact, time, params, h, pdf_w
     # FIGURES FOR APPROXIMATE SOLUTIONS
     for var, filename, title, cmap in plots:
         fig, ax = plt.subplots()
-        # cf = ax.contourf(X, Y, q[:, :, var], levels=numLevels, cmap=cmap)
-        # ax.contour(X, Y, q[:, :, var], levels=numLevels, colors="k", linewidths=0.3)
-        pcm = ax.pcolormesh(X, Y, q[:, :, var], cmap=cmap)
-        # plt.colorbar(cf, ax=ax, label=title)
-        plt.colorbar(pcm, ax=ax, label=title)
+        if plot_type == "contour" :
+            cf = ax.contourf(X, Y, q[:, :, var], levels=numLevels, cmap=cmap)
+            ax.contour(X, Y, q[:, :, var], levels=numLevels, colors="k", linewidths=0.3)
+            plt.colorbar(cf, ax=ax, label=title)
+        elif plot_type == "pcolormesh" : 
+            pcm = ax.pcolormesh(X, Y, q[:, :, var], cmap=cmap)
+            plt.colorbar(pcm, ax=ax, label=title)
+        else :
+            raise Exception("makeSolution2DPlots : plot type unknown !! ")
         ax.set_title(f"{simul_name} avec {scheme_name} : \n {title} à t={round(time, 1)} et h = {round(h, 5)}, CFL = {CFL}")
         ax.set_xlabel("x")
         ax.set_ylabel("y")
@@ -340,9 +360,15 @@ def makeSolutions2DPlots(X, Y, q, do_exact_plot, q_exact, time, params, h, pdf_w
 
         for var, filename_exact, title, cmap in exact_plots:
             fig, ax = plt.subplots()
-            cf = ax.contourf(X, Y, q_exact[:, :, var], levels=numLevels, cmap=cmap)
-            ax.contour(X, Y, q_exact[:, :, var], levels=numLevels, colors="k", linewidths=0.3)
-            plt.colorbar(cf, ax=ax, label=title, format="%.2f")
+            if plot_type == "contour" :
+                cf = ax.contourf(X, Y, q_exact[:, :, var], levels=numLevels, cmap=cmap)
+                ax.contour(X, Y, q_exact[:, :, var], levels=numLevels, colors="k", linewidths=0.3)
+                plt.colorbar(cf, ax=ax, label=title, format="%.2f")
+            elif plot_type == "pcolormesh" : 
+                pcm = ax.pcolormesh(X, Y, q_exact[:, :, var], cmap=cmap)
+                plt.colorbar(pcm, ax=ax, label=title, format="%.2f")
+            else :
+                raise Exception("makeSolution2DPlots : plot type unknown !! ")
             ax.set_title(f"{simul_name} : {title} à t={round(time, 2)} \n et h = {round(h, 5)}")
             ax.set_xlabel("x")
             ax.set_ylabel("y")
@@ -369,6 +395,8 @@ def makeSolutions2DDiffNormPlots(X, Y, q, q_exact, time, params, h, pdf_writers,
     do_pdf_plot = (plot_params["do_pdf_plot"] == "y")
     do_gif_plot = (plot_params["do_gif_plot"] == "y")
     CFL = params["time_parameters"]["CFL_number"]
+    plot_type = plot_params["plot_type"]
+    y_val = plot_params["y_val"]
 
     numLevels = plot_params["levels"]
 
@@ -386,9 +414,12 @@ def makeSolutions2DDiffNormPlots(X, Y, q, q_exact, time, params, h, pdf_writers,
     ]
 
     ecart = abs(q - q_exact)
+    if y_val == "" :
+        Z = ecart
+    elif y_val == "log" :
+        Z = -16 * np.ones((np.shape(q)))
+        Z[ecart > 1.e-16] = np.log(ecart[ecart > 1.e-16]) / np.log(10.)
 
-    log_ecart = -16 * np.ones((np.shape(q)))
-    log_ecart[ecart > 1.e-16] = np.log(ecart[ecart > 1.e-16]) / np.log(10.)
     plots = [
         (t[0], t[1], f"log({t[2]})") + t[3:]
         for t in plots
@@ -397,12 +428,15 @@ def makeSolutions2DDiffNormPlots(X, Y, q, q_exact, time, params, h, pdf_writers,
     # FIGURES FOR APPROXIMATE SOLUTIONS
     for var, filename, title, cmap in plots:
         fig, ax = plt.subplots()
-        cf = ax.contourf(X, Y, log_ecart[:, :, var], levels=numLevels, cmap=cmap)
-        ax.contour(X, Y, log_ecart[:, :, var], levels=numLevels, colors="k", linewidths=0.3)
-        # cf = ax.contourf(X, Y, ecart[:, :, var], levels=numLevels, cmap=cmap)
-        # ax.contour(X, Y, ecart[:, :, var], levels=numLevels, colors="k", linewidths=0.3)
-        # plt.colorbar(cf, ax=ax, label=title, format="%.2f")
-        plt.colorbar(cf, ax=ax, label=title, format="%.2f")
+        if plot_type == "contour" :
+            cf = ax.contourf(X, Y, Z[:, :, var], levels=numLevels, cmap=cmap)
+            ax.contour(X, Y, Z[:, :, var], levels=numLevels, colors="k", linewidths=0.3)
+            plt.colorbar(cf, ax=ax, label=title, format="%.2f")
+        elif plot_type == "pcolormesh" : 
+            pcm = ax.pcolormesh(X, Y, Z[:, :, var], cmap=cmap)
+            plt.colorbar(pcm, ax=ax, label=title, format="%.2f")
+        else :
+            raise Exception("makeSolution2DDiffNormPlots : plot type unknown !! ")
         ax.set_title(f"{simul_name} : avec {scheme_name} \n {title} à t={round(time, 3)} et h = {round(h, 5)}, CFL = {CFL} \n")
         ax.set_xlabel("x")
         ax.set_ylabel("y")
@@ -429,6 +463,7 @@ def perturbedSolution2DPlots(X, Y, q, q_prep, time, params, h, pdf_writers, gif_
     do_pdf_plot = (plot_params["do_pdf_plot"] == "y")
     do_gif_plot = (plot_params["do_gif_plot"] == "y")
     CFL = params["time_parameters"]["CFL_number"]
+    plot_type = plot_params["plot_type"]
 
     numLevels = plot_params["levels"]
     
@@ -442,6 +477,15 @@ def perturbedSolution2DPlots(X, Y, q, q_prep, time, params, h, pdf_writers, gif_
     ax.contour(X, Y, ecart, levels=numLevels, colors="k", linewidths=0.3)
     # plt.colorbar(cf, ax=ax, label=title, format="%.2f")
     plt.colorbar(cf, ax=ax, label=f"$||\\mathbf{{U}} - \\mathbf{{U_eq}}||$")
+    if plot_type == "contour" :
+        cf = ax.contourf(X, Y, ecart, levels=numLevels, cmap="viridis")
+        ax.contour(X, Y, ecart, levels=numLevels, colors="k", linewidths=0.3)
+        plt.colorbar(cf, ax=ax, label=f"$||\\mathbf{{U}} - \\mathbf{{U_eq}}||$")
+    elif plot_type == "pcolormesh" : 
+        pcm = ax.pcolormesh(X, Y, ecart, cmap="viridis")
+        plt.colorbar(pcm, ax=ax, label=f"$||\\mathbf{{U}} - \\mathbf{{U_eq}}||$", format="%.2f")
+    else :
+        raise Exception("perturbedSolution2DPlots : plot type unknown !! ")
     ax.set_title(f"{simul_name} avec {scheme_name} : $||\\mathbf{{U}} - \\mathbf{{U_{{eq}}}}||$ à t={round(time, 2)} \n et h = {round(h, 5)}, CFL = {CFL}")
     ax.set_xlabel("x")
     ax.set_ylabel("y")
@@ -647,7 +691,7 @@ def closePdfWriters(pdf_writers):
 
 
 
-def makeObservableTablePlots(i_obs, iterations_of_obs_table, observableTable, params, h):
+def makeObservableTablePlots(i_obs, timeTable, observableTable, params, h):
     plot_loc = params["plot_parameters"]["plot_loc"]
     simul_name, simul_short = getSimulKeys(params)
     scheme_name, scheme_short = getSchemeKeys(params)
@@ -656,7 +700,7 @@ def makeObservableTablePlots(i_obs, iterations_of_obs_table, observableTable, pa
 
     obs_name, obs_short = getObsKeys(i_obs)
 
-    obsNumber = len(iterations_of_obs_table)    
+    obsNumber = len(timeTable)    
 
     if i_obs == [7] :
         with PdfPages(f"{plot_loc}{simul_short}{scheme_short}{obs_short}h{round(h, 5)}_CFL{CFL}.pdf") as pdf:
@@ -668,10 +712,10 @@ def makeObservableTablePlots(i_obs, iterations_of_obs_table, observableTable, pa
                         > 100 :
                         plt.yscale("log")
             ax.set_title(f"{simul_name} avec {scheme_name} \n {obs_name} en fonction " \
-                    f"de l'itération \n Tf = {finalTime}, CFL = {CFL} et h = {round(h, 5)}")
-            ax.plot(iterations_of_obs_table, observableTable[:, 0], label=f"${{|| \\widetilde{{\\mathsf{{grad}}}} \\, P ||}}_{{\\infty}}$")
-            ax.plot(iterations_of_obs_table, observableTable[:, 1], label=f"${{|| \\widetilde{{\\mathsf{{DIV}}}} \\, U ||}}_{{\\infty}}$")
-            ax.set_xlabel("n")
+                    f"du temps \n Tf = {finalTime}, CFL = {CFL} et h = {round(h, 5)}")
+            ax.plot(timeTable, observableTable[:, 0], label=f"${{|| \\widetilde{{\\mathsf{{grad}}}} \\, P ||}}_{{\\infty}}$")
+            ax.plot(timeTable, observableTable[:, 1], label=f"${{|| \\widetilde{{\\mathsf{{DIV}}}} \\, U ||}}_{{\\infty}}$")
+            ax.set_xlabel("time")
             ax.set_ylabel(obs_label)
             ax.legend()
             fig.tight_layout()  # Ajuste automatiquement les marges
@@ -703,11 +747,11 @@ def makeObservableTablePlots(i_obs, iterations_of_obs_table, observableTable, pa
                     p_label = f"$\\int_{{\\Omega}} p \\, dX$"
 
                 ax.set_title(f"{simul_name} avec {scheme_name} \n {obs_name} des composantes de q fonction " \
-                                f"de l'itération \n Tf = {finalTime}, CFL = {CFL} et h = {round(h, 5)}")
-                ax.plot(iterations_of_obs_table, observableTable[:, 0], label=u_label, marker="o", alpha = 0.5, markevery=obsNumber//10)
-                ax.plot(iterations_of_obs_table, observableTable[:, 1], label=v_label, marker="^", alpha = 0.5, markevery=obsNumber//10)
-                ax.plot(iterations_of_obs_table, observableTable[:, 2], label=p_label, marker="v", alpha = 0.5, markevery=obsNumber//10)
-                ax.set_xlabel("n")
+                                f"du temps \n Tf = {finalTime}, CFL = {CFL} et h = {round(h, 5)}")
+                ax.plot(timeTable, observableTable[:, 0], label=u_label, marker="o", alpha = 0.5, markevery=obsNumber//10)
+                ax.plot(timeTable, observableTable[:, 1], label=v_label, marker="^", alpha = 0.5, markevery=obsNumber//10)
+                ax.plot(timeTable, observableTable[:, 2], label=p_label, marker="v", alpha = 0.5, markevery=obsNumber//10)
+                ax.set_xlabel("time")
                 # ax.set_xscale("log")
                 ax.legend()
                 fig.tight_layout()  # Ajuste automatiquement les marges
@@ -727,10 +771,10 @@ def makeObservableTablePlots(i_obs, iterations_of_obs_table, observableTable, pa
                     if (i_obs == [6]):
                         obs_label = f"$\\int_{{\\Omega}} {varName} \\, dX$"
 
-                    ax.plot(iterations_of_obs_table, observableTable[:, k])
+                    ax.plot(timeTable, observableTable[:, k])
                     ax.set_title(f"{simul_name} avec {scheme_name} \n {obs_name} de {varName} en fonction " \
-                                    f"de l'itération \n Tf = {finalTime}, CFL = {CFL} et h = {round(h, 5)}")
-                    ax.set_xlabel("n")
+                                    f"du temps \n Tf = {finalTime}, CFL = {CFL} et h = {round(h, 5)}")
+                    ax.set_xlabel("time")
                     ax.set_ylabel(obs_label)
                     fig.tight_layout()  # Ajuste automatiquement les marges
                     pdf.savefig(fig)
@@ -835,20 +879,22 @@ def getVisualisationData(q, params):
     # print("shape of qVis : ", np.shape(qVis))
 
 
-    if nVis == spacePolynOrder : # LA GRILLE DE VISUALISATION COÏNCIDE AVEC CELLE D'ORDRE ELEVE : ON APPLATIT JUSTE LES DONNES DU MAILLAGE VALIDE
-        for i in range(Nx):
-          for j in range(Ny):
-            for k in range(spacePolynOrder):
-              for l in range(spacePolynOrder):
-                qVis[i * spacePolynOrder + k, j * spacePolynOrder + l] = q[i, j, k, l]
+    if nVis == spacePolynOrder or nVis == 0 : # LA GRILLE DE VISUALISATION COÏNCIDE AVEC CELLE D'ORDRE ELEVE : ON APPLATIT JUSTE LES DONNES DU MAILLAGE VALIDE
+        qVis = q.transpose(0, 2, 1, 3, 4).reshape((Nx+1) * spacePolynOrder, (Ny+1) * spacePolynOrder, nVar)[:Nx * spacePolynOrder + 1, :Ny * spacePolynOrder + 1]
+
+        # for i in range(Nx):
+        #   for j in range(Ny):
+        #     for k in range(spacePolynOrder):
+        #       for l in range(spacePolynOrder):
+        #         qVis[i * spacePolynOrder + k, j * spacePolynOrder + l] = q[i, j, k, l]
     
-        for j in range(Ny):
-            qVis[Nx * spacePolynOrder, j*spacePolynOrder:(j+1)*spacePolynOrder] = q[Nx, j, 0, :]
+        # for j in range(Ny):
+        #     qVis[Nx * spacePolynOrder, j*spacePolynOrder:(j+1)*spacePolynOrder] = q[Nx, j, 0, :]
     
-        for i in range(Nx):
-            qVis[i*spacePolynOrder:(i+1)*spacePolynOrder, Ny * spacePolynOrder] = q[i, Ny, :, 0]
+        # for i in range(Nx):
+        #     qVis[i*spacePolynOrder:(i+1)*spacePolynOrder, Ny * spacePolynOrder] = q[i, Ny, :, 0]
     
-        qVis[Nx * spacePolynOrder, Ny * spacePolynOrder] = q[Nx, Ny, 0, 0]
+        # qVis[Nx * spacePolynOrder, Ny * spacePolynOrder] = q[Nx, Ny, 0, 0]
 
 
     else : # LA GRILLE DE VISUALISATION NE COÏNCIDE PAS AVEC CELLE D'ORDRE ELEVE : ON DOIT INTERPOLER

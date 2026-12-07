@@ -292,8 +292,6 @@ def mass_operator_third_component_operations_errors(q, iMin, iMax, jMin, jMax, d
 
 
 
-
-
 # if (True) :
 if (False) :
     xL, xR, yL, yR = 0., 1., 0., 1.
@@ -342,7 +340,56 @@ if (False) :
 
 
 
+####################################################################################################################
 
+#                                 COMPARAISON CALCULS AVEC MASS ET EVOLUTION                                       #
+
+####################################################################################################################
+
+
+
+if (True) :
+# if (False) :
+    xL, xR, yL, yR = 0., 1., 0., 1.
+    Nx, Ny = 100, 100
+    nGhost = 2
+    spacePolynOrder = 1
+    alpha = 0.5
+
+    iMin, iMax, jMin, jMax = nGhost, Nx + nGhost - 1, nGhost, Ny + nGhost - 1
+    dx, dy = (xR - xL) / (1. * Nx), (yR - yL) / (1. * Ny)
+    h = max(dx, dy)
+
+    basisChoice = "basic"
+    modificationChoice = ""
+    evolCoeffs = np.zeros((20, 3, spacePolynOrder, spacePolynOrder)) 
+    massCoeffs = np.zeros((20, 3, spacePolynOrder, spacePolynOrder))
+
+    Id = np.array([np.zeros((spacePolynOrder, spacePolynOrder)), np.eye(spacePolynOrder), np.zeros((spacePolynOrder, spacePolynOrder))])
+    mass = spatial_operators.get_arbitrar_order_SUPG_weighted_mass_operator_coeffs(basisChoice, modificationChoice, spacePolynOrder, dx, dy, alpha, h)[0]
+
+    listCoeffs = [0, 8, 16]
+    for i in listCoeffs :
+        evolCoeffs[i] = mass
+        evolCoeffs[i+1] = mass
+        massCoeffs[i] = mass
+        massCoeffs[i+1] = mass
+
+    n1, n2 = -3, 3
+    rng = np.random.default_rng()
+    random_abs = np.exp(- ((n2 - n1) * rng.random(size=((Nx + 2*nGhost, Ny + 2* nGhost, spacePolynOrder, spacePolynOrder, 3))) + n1) * np.log(10.) )
+    random_sign = 2. * rng.binomial(n=1, p=0.5, size=(Nx + 2*nGhost, Ny + 2* nGhost, spacePolynOrder, spacePolynOrder, 3)) - 1.
+
+    q_test = random_abs * random_sign
+
+    q_evolved = spatial_operators.get_evaluation_of_arbitrar_order_SUPG_weighted_evolution_operator(q_test, iMin, iMax, jMin, jMax, spacePolynOrder, evolCoeffs)
+    q_massed = spatial_operators.get_evaluation_of_arbitrar_order_SUPG_weighted_mass_operator(q_test, iMin, iMax, jMin, jMax, spacePolynOrder, massCoeffs)
+
+    # comparaison entre les deux versions 
+    print("Comparaisons mass et evol avec mêmes opérateurs : ")
+    print(" - 1e comp : ", np.max(abs(q_evolved[iMin:iMax+1, jMin:jMax+1, :, :, XVEL] - q_massed[iMin:iMax+1, jMin:jMax+1, :, :, XVEL])) )
+    print(" - 2e comp : ", np.max(abs(q_evolved[iMin:iMax+1, jMin:jMax+1, :, :, YVEL] - q_massed[iMin:iMax+1, jMin:jMax+1, :, :, YVEL])) )
+    print(" - 3e comp : ", np.max(abs(q_evolved[iMin:iMax+1, jMin:jMax+1, :, :, PRES] - q_massed[iMin:iMax+1, jMin:jMax+1, :, :, PRES])) )
 
 
 
@@ -1271,8 +1318,8 @@ def make1DSlicesPlots(grid, q_ex, q_app, approx_type, basisChoice, spacePolynOrd
         pdf.savefig()
         plt.close()
 
-if True :
-# if False :
+# if True :
+if False :
     # Creation of the grid_parameters dictionnary by hand
     xL, xR = 0., 1.
     yL, yR = 0., 1.

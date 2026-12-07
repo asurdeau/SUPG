@@ -75,19 +75,18 @@ def getOneApproximateSolution(params, q_prep=[]):
     dt_apriori = min(dx, dy) * CFL
 
     ### time tables
+    timeTable = [0.]
     divFluxTimeTable, updateTimeTable = np.zeros((2, int(2. * finalTime / dt_apriori + 1)))
+    timeTable_1, timeTable_2 = np.zeros((2, int(2. * finalTime / dt_apriori + 1)))
 
 
     ### Initialise coefficients
     operators = yaml.load(open("operators.yaml"),Loader=yaml.SafeLoader)
-    operatorsCoeff = []
+    evolCoeffs = []
     if schemeChoice == 3 :
-        operatorsCoeff = spatial_operators.extract_operators(operators)
+        evolCoeffs = spatial_operators.extract_operators(operators)
     elif schemeChoice == 4 :
-        operatorsCoeff = spatial_operators.extract_operators_improved(dx, dy)
-
-    operatorsCoeffTest = spatial_operators.extract_operators(operators)
-    # operatorsCoeffTest = spatial_operators.extract_operators_improved(dx, dy)
+        evolCoeffs = spatial_operators.extract_operators_improved(dx, dy)
 
     spacePolynOrder, nbSubTimeSteps, nbCorrections = params["order"].values()
     basisChoice = params["basis_choice"]
@@ -114,12 +113,18 @@ def getOneApproximateSolution(params, q_prep=[]):
         q[iMin:iMax+2, jMin:jMax+2] = solutions.getSolution(currentTime, X, Y, simulationChoice, params["solution_parameters"])
 
     ### Boundary conditions 
-    if (simulationChoice == 3 or simulationChoice == 5):        # vortex simulation -> Dirichlet BC
-        gridOp.dirichlet(q)
-    else :                                                      # else (default) -> periodic BC 
-        gridOp.periodize(q) 
-        print("test periodicité donnée initiale : ", gridOp.isPeriodic(q))
-
+    if spacePolynOrder == 0 :
+        if (simulationChoice == 3 or simulationChoice == 5):        # vortex simulation -> Dirichlet BC
+            gridOp.dirichlet(q)
+        else :                                                      # else (default) -> periodic BC 
+            gridOp.periodize(q)
+    else :
+        if (simulationChoice == 3 or simulationChoice == 5):        # vortex simulation -> Dirichlet BC
+            boundaryConditions = time_operators.dirichlet
+        else :                                                      # else (default) -> periodic BC 
+            boundaryConditions = time_operators.periodize
+        boundaryConditions(q, iMin, iMax, jMin, jMax, nGhost)
+    
 
     # # TEST ORDER 1:
     # params_order1 = params.copy()
@@ -150,8 +155,8 @@ def getOneApproximateSolution(params, q_prep=[]):
     startTimeLoop = time.time()
     divFluxTimeTable2, updateTimeTable2 = np.zeros((2, int(2. * finalTime / dt_apriori)))
     schemesCompTable = - np.ones(int(2. * finalTime / dt_apriori))
-    # q1 = q.copy()
-    # q2 = q.copy()
+    q1 = q.copy()
+    q2 = q.copy()
    
     if spacePolynOrder == 0 :   # FIRST ORDER SIMULATION
         if (any(np.array(i_obs_list) == 7)): # WE HAVE TO COMPUTE THE PHYSICAL TERMS
@@ -159,17 +164,18 @@ def getOneApproximateSolution(params, q_prep=[]):
             
                 # AJUSTEMENT EVENTUEL DU PAS DE TEMPS ET MAJ DU TEMPS ACTUEL
                 dt, currentTime, doPlot, taux_progression = getAdaptedTimeUpdate(dt_apriori, currentTime, finalTime, do_obs_table, nbPlotsDone, timeBetweenPlots, doPlot, taux_progression)
+                timeTable.append(currentTime)
 
                 # MISE A JOUR
                 currentIteration += 1
-                q, physicalTerms = time_operators.getForwardEulerUpdateAndPhysicalTerms(q, dt, gridOp, iMin, iMax, jMin, jMax, dx, dy, schemeChoice, simulationChoice, operatorsCoeff, \
+                q, physicalTerms = time_operators.getForwardEulerUpdateAndPhysicalTerms(q, dt, gridOp, iMin, iMax, jMin, jMax, dx, dy, schemeChoice, simulationChoice, evolCoeffs, \
                                                         divFluxTimeTable, updateTimeTable, currentIteration)
 
                 lastCompletedIteration += 1
 
                 # OBSERVABLES INTERMEDIAIRES EVENTUELLES
                 doPlot, nbPlotsDone, iterations_of_obs_table, normsTable, errorsTable, massesTable, physicalTermsNormsTable \
-                    = getIntermediateObservables(q, q_prep, physicalTerms, currentTime, finalTime, lastCompletedIteration, X, Y, h, dx, dy, iMin, iMax, jMin, jMax, \
+                    = getIntermediateObservables(q, q_prep, physicalTerms, spacePolynOrder, currentTime, finalTime, lastCompletedIteration, X, Y, h, dx, dy, iMin, iMax, jMin, jMax, \
                                                 params, do_obs_table, Xvis, Yvis, pdf_writers, gif_writers, doPlot, nbPlotsDone, do_pdf_plot, do_gif_plot, \
                                                 obs_tables_step, iterations_of_obs_table, axes, normsTable, errorsTable, massesTable, physicalTermsNormsTable)
                 
@@ -178,17 +184,17 @@ def getOneApproximateSolution(params, q_prep=[]):
                 
                 # AJUSTEMENT EVENTUEL DU PAS DE TEMPS ET MAJ DU TEMPS ACTUEL
                 dt, currentTime, doPlot, taux_progression = getAdaptedTimeUpdate(dt_apriori, currentTime, finalTime, do_obs_table, nbPlotsDone, timeBetweenPlots, doPlot, taux_progression)
-        
+                timeTable.append(currentTime)
         
                 # MISE A JOUR
                 currentIteration += 1
-                q = time_operators.getForwardEulerUpdate(q, dt, gridOp, iMin, iMax, jMin, jMax, dx, dy, schemeChoice, simulationChoice, operatorsCoeff, \
+                q = time_operators.getForwardEulerUpdate(q, dt, gridOp, iMin, iMax, jMin, jMax, dx, dy, schemeChoice, simulationChoice, evolCoeffs, \
                                                         divFluxTimeTable, updateTimeTable, currentIteration)
 
-                # q1 = time_operators.getForwardEulerUpdate(q1, dt, gridOp, iMin, iMax, jMin, jMax, dx, dy, schemeChoice, simulationChoice, operatorsCoeff, \
+                # q1 = time_operators.getForwardEulerUpdate(q1, dt, gridOp, iMin, iMax, jMin, jMax, dx, dy, schemeChoice, simulationChoice, evolCoeffs, \
                 #                                                     divFluxTimeTable, updateTimeTable, currentIteration)
     
-                # q2 = time_operators.getForwardEulerUpdate(q2, dt, gridOp, iMin, iMax, jMin, jMax, dx, dy, -1, simulationChoice, operatorsCoeffTest, \
+                # q2 = time_operators.getForwardEulerUpdate(q2, dt, gridOp, iMin, iMax, jMin, jMax, dx, dy, -1, simulationChoice, evolCoeffsTest, \
                 #                                                     divFluxTimeTable2, updateTimeTable2, currentIteration)
                 # schemesCompTable[lastCompletedIteration] = np.max(abs(q1 - q2))
         
@@ -196,7 +202,7 @@ def getOneApproximateSolution(params, q_prep=[]):
         
                 # OBSERVABLES INTERMEDIAIRES EVENTUELLES
                 doPlot, nbPlotsDone, iterations_of_obs_table, normsTable, errorsTable, massesTable, physicalTermsNormsTable \
-                    = getIntermediateObservables(q, q_prep, physicalTerms, currentTime, finalTime, lastCompletedIteration, X, Y, h, dx, dy, iMin, iMax, jMin, jMax, \
+                    = getIntermediateObservables(q, q_prep, physicalTerms, spacePolynOrder, currentTime, finalTime, lastCompletedIteration, X, Y, h, dx, dy, iMin, iMax, jMin, jMax, \
                                                 params, do_obs_table, Xvis, Yvis, pdf_writers, gif_writers, doPlot, nbPlotsDone, do_pdf_plot, do_gif_plot, \
                                                 obs_tables_step, iterations_of_obs_table, axes, normsTable, errorsTable, massesTable, physicalTermsNormsTable)
 
@@ -204,24 +210,27 @@ def getOneApproximateSolution(params, q_prep=[]):
     else :          # ARBITRAR ORDER SIMULATION
 
 
-        if (any(np.array(i_obs_list) == 7) and False): # WE HAVE TO COMPUTE THE PHYSICAL TERMS
+        if any(np.array(i_obs_list) == 7) : # WE HAVE TO COMPUTE THE PHYSICAL TERMS
             while (abs(currentTime - finalTime) > 1.e-10) :
             
                 # AJUSTEMENT EVENTUEL DU PAS DE TEMPS ET MAJ DU TEMPS ACTUEL
                 dt, currentTime, doPlot, taux_progression = getAdaptedTimeUpdate(dt_apriori, currentTime, finalTime, do_obs_table, nbPlotsDone, timeBetweenPlots, doPlot, taux_progression)
+                timeTable.append(currentTime)
 
                 # MISE A JOUR
                 currentIteration += 1
-                q, physicalTerms = time_operators.getForwardEulerUpdateAndPhysicalTerms(q, dt, gridOp, iMin, iMax, jMin, jMax, dx, dy, schemeChoice, simulationChoice, operatorsCoeff, \
-                                                        divFluxTimeTable, updateTimeTable, currentIteration)
 
-                q = time_operators.getDeCUpdate(q, dt, order, iMin, iMax, jMin, jMax, nGhost, massCoeffs, evolCoeffs)
+                # /!\ Le calcul des quantités physiques se fait dans le calcul de q^n+1 MAIS à t = t^n /!\
+                if (lastCompletedIteration-1) % obs_tables_step == 0 :
+                    q, physicalTerms = time_operators.getDeCUpdateANDPhysicalTerms(q, dt, spacePolynOrder, nbSubTimeSteps, nbCorrections, iMin, iMax, jMin, jMax, nGhost, massCoeffs, evolCoeffs, boundaryConditions)
+                else :
+                    q = time_operators.getDeCUpdate(q, dt, spacePolynOrder, nbSubTimeSteps, nbCorrections, iMin, iMax, jMin, jMax, nGhost, massCoeffs, evolCoeffs, boundaryConditions)
 
                 lastCompletedIteration += 1
 
                 # OBSERVABLES INTERMEDIAIRES EVENTUELLES
                 doPlot, nbPlotsDone, iterations_of_obs_table, normsTable, errorsTable, massesTable, physicalTermsNormsTable \
-                    = getIntermediateObservables(q, q_prep, physicalTerms, currentTime, finalTime, lastCompletedIteration, X, Y, h, dx, dy, iMin, iMax, jMin, jMax, \
+                    = getIntermediateObservables(q, q_prep, physicalTerms, spacePolynOrder, currentTime, finalTime, lastCompletedIteration, X, Y, h, dx, dy, iMin, iMax, jMin, jMax, \
                                                 params, do_obs_table, Xvis, Yvis, pdf_writers, gif_writers, doPlot, nbPlotsDone, do_pdf_plot, do_gif_plot, \
                                                 obs_tables_step, iterations_of_obs_table, axes, normsTable, errorsTable, massesTable, physicalTermsNormsTable)
             
@@ -230,13 +239,11 @@ def getOneApproximateSolution(params, q_prep=[]):
                 
                 # AJUSTEMENT EVENTUEL DU PAS DE TEMPS ET MAJ DU TEMPS ACTUEL
                 dt, currentTime, doPlot, taux_progression = getAdaptedTimeUpdate(dt_apriori, currentTime, finalTime, do_obs_table, nbPlotsDone, timeBetweenPlots, doPlot, taux_progression)
-        
+                timeTable.append(currentTime)
+
                 # MISE A JOUR
                 currentIteration += 1
-                q = time_operators.getDeCUpdate(q, dt, spacePolynOrder, nbSubTimeSteps, nbCorrections, iMin, iMax, jMin, jMax, nGhost, massCoeffs, evolCoeffs)
-                # q = time_operators.getDeveloppedDeCUpdate(q, dt, order, iMin, iMax, jMin, jMax, nGhost, massCoeffs, evolCoeffs)
-                # q_order1 = time_operators.getForwardEulerUpdate(q_order1, dt, gridOp, iMin, iMax, jMin, jMax, dx, dy, schemeChoice, simulationChoice, operatorsCoeff, \
-                #                                         divFluxTimeTable, updateTimeTable, currentIteration)
+                q = time_operators.getDeCUpdate(q, dt, spacePolynOrder, nbSubTimeSteps, nbCorrections, iMin, iMax, jMin, jMax, nGhost, massCoeffs, evolCoeffs, boundaryConditions)
 
                 # print("ecart solutions : ", np.max(abs(q[:, :, 0, 0] - q_order1)))
         
@@ -244,7 +251,7 @@ def getOneApproximateSolution(params, q_prep=[]):
         
                 # OBSERVABLES INTERMEDIAIRES EVENTUELLES
                 doPlot, nbPlotsDone, iterations_of_obs_table, normsTable, errorsTable, massesTable, physicalTermsNormsTable \
-                    = getIntermediateObservables(q, q_prep, physicalTerms, currentTime, finalTime, lastCompletedIteration, X, Y, h, dx, dy, iMin, iMax, jMin, jMax, \
+                    = getIntermediateObservables(q, q_prep, physicalTerms, spacePolynOrder, currentTime, finalTime, lastCompletedIteration, X, Y, h, dx, dy, iMin, iMax, jMin, jMax, \
                                                 params, do_obs_table, Xvis, Yvis, pdf_writers, gif_writers, doPlot, nbPlotsDone, do_pdf_plot, do_gif_plot, \
                                                 obs_tables_step, iterations_of_obs_table, axes, normsTable, errorsTable, massesTable, physicalTermsNormsTable)
                                
@@ -276,9 +283,9 @@ def getOneApproximateSolution(params, q_prep=[]):
     # plt.close()
 
     ### Dernière observable éventuelle 
-    getLastObservables(q, q_prep, currentTime, gridOp, params, spacePolynOrder, operatorsCoeff, do_obs_table, \
+    getLastObservables(q, q_prep, currentTime, gridOp, params, spacePolynOrder, evolCoeffs, do_obs_table, \
                        Xvis, Yvis, pdf_writers, gif_writers, nbPlots, do_pdf_plot, do_gif_plot, \
-                       iterations_of_obs_table, normsTable, errorsTable, massesTable, physicalTermsNormsTable)
+                       iterations_of_obs_table, timeTable, normsTable, errorsTable, massesTable, physicalTermsNormsTable)
 
     
     # FIN DE LA ROUTINE : ON RENVOIE LA VALEUR FINALE
@@ -327,6 +334,8 @@ def getConvergenceTest(nList, params):
     simul_name, simul_short = plots.getSimulKeys(params)
 
     spacePolynOrder, nbSubTimeSteps, nbCorrections = params["order"].values()
+    modificationChoice = params["modifcation_choice"]
+    basisChoice = params["basis_choice"]
     alpha = params["stabilisation_factor"]
 
     axes = (0, 1)
@@ -398,7 +407,7 @@ def getConvergenceTest(nList, params):
         i += 1
 
     # Writing content to a file
-    with open(f"{plotLoc}Test_Conv_P{spacePolynOrder}M{nbSubTimeSteps}C{nbCorrections}.txt", 'a') as f:
+    with open(f"{plotLoc}Conv_{basisChoice}_{modificationChoice}_P{spacePolynOrder}M{nbSubTimeSteps}C{nbCorrections}.txt", 'a') as f:
         f.write(f"=== Test de DeC (P{spacePolynOrder}, M{nbSubTimeSteps}, C{nbCorrections}) sur {simul_name} === \n\n")
         f.write(f"Autres paramètres : alpha = {alpha:6.3e}, CFL = {round(CFL, 3)} \n\n")
         f.write(f"--- Erreurs en norme sup : \n")
@@ -557,12 +566,12 @@ def getInitialObservables(q, q_prep, finalTime, dt_apriori, grid, params, simula
 
         # obs_tables_step = 1
 
-        print("obs_tables_step : \n ", obs_tables_step)
+        print("obs_tables_step :     ", obs_tables_step)
 
         iterations_of_obs_table = [0]
     
     if any(do_obs_table[1:4]) :
-        Xvis, Yvis = plots.getVisualisationGrid(params)
+        Xvis, Yvis = plots.getVisualisationGrid(grid, params)
 
         pdf_writers = openPdfWriters(do_obs_table, params)
         gif_writers = openGifWriters(do_obs_table, params)
@@ -603,8 +612,6 @@ def getInitialObservables(q, q_prep, finalTime, dt_apriori, grid, params, simula
         spacePolynOrder = params["order"]["space_polyn_order"]
         massesTable.append(dx * dy * np.sum(q[iMin:iMax+1, jMin:jMax+1], axis=axes)) / max(1, spacePolynOrder) ** 2
 
-    # if (do_obs_table[7]): # DivU
-    #     physicalTermsNormsTable = (-1.) * np.ones((a_priori_nb_iter_margin, 2), order="F")
 
     return pdf_writers, gif_writers, doPlot, do_gif_plot, nbPlotsDone, timeBetweenPlots, Xvis, Yvis, \
         obs_tables_step, iterations_of_obs_table, normsTable, errorsTable, massesTable, physicalTermsNormsTable
@@ -613,7 +620,7 @@ def getInitialObservables(q, q_prep, finalTime, dt_apriori, grid, params, simula
 
 
 
-def getIntermediateObservables(q, q_prep, physicalTerms, currentTime, finalTime, lastCompletedIteration, X, Y, h, dx, dy, iMin, iMax, jMin, jMax, \
+def getIntermediateObservables(q, q_prep, physicalTerms, spacePolynOrder, currentTime, finalTime, lastCompletedIteration, X, Y, h, dx, dy, iMin, iMax, jMin, jMax, \
                                params, do_obs_table, Xvis, Yvis, pdf_writers, gif_writers, doPlot, nbPlotsDone, do_pdf_plot, do_gif_plot, \
                                obs_tables_step, iterations_of_obs_table, axes, normsTable, errorsTable, massesTable, physicalTermsNormsTable):
 
@@ -644,6 +651,7 @@ def getIntermediateObservables(q, q_prep, physicalTerms, currentTime, finalTime,
         if addObservation :
             iterations_of_obs_table.append(lastCompletedIteration)
 
+
     if (do_obs_table[4] and addObservation): # Sup norm of the solution (stability purposes)
         normsTable.append(np.max(abs(q[iMin:iMax+2, jMin:jMax+2]), axis=axes))
     
@@ -655,7 +663,10 @@ def getIntermediateObservables(q, q_prep, physicalTerms, currentTime, finalTime,
         massesTable.append(dx * dy * np.sum(q[iMin:iMax+1, jMin:jMax+1], axis=axes))
     
     if (do_obs_table[7] and addPhysicalTermsObservation): # grad P and div U
-        physicalTermsNormsTable.append(np.array([np.max(abs(physicalTerms[iMin:iMax+2, jMin:jMax+2, :-1])), np.max(abs(physicalTerms[iMin:iMax+2, jMin:jMax+2, -1]))]))
+        if spacePolynOrder > 0 :
+            physicalTermsNormsTable.append(np.array([np.max(abs(physicalTerms[iMin:iMax+1, jMin:jMax+1, :, :, :-1])), np.max(abs(physicalTerms[iMin:iMax+1, jMin:jMax+1, :, :, -1]))]))
+        else :
+            physicalTermsNormsTable.append(np.array([np.max(abs(physicalTerms[iMin:iMax+1, jMin:jMax+1, :-1])), np.max(abs(physicalTerms[iMin:iMax+1, jMin:jMax+1, -1]))]))
     
     return doPlot, nbPlotsDone, iterations_of_obs_table, normsTable, errorsTable, massesTable, physicalTermsNormsTable
 
@@ -663,9 +674,9 @@ def getIntermediateObservables(q, q_prep, physicalTerms, currentTime, finalTime,
 
 
 
-def getLastObservables(q, q_prep, currentTime, grid, params, spacePolynOrder, operatorsCoeff, do_obs_table, \
+def getLastObservables(q, q_prep, currentTime, grid, params, spacePolynOrder, evolCoeffs, do_obs_table, \
                        Xvis, Yvis, pdf_writers, gif_writers, nbPlots, do_pdf_plot, do_gif_plot, \
-                       iterations_of_obs_table, normsTable, errorsTable, massesTable, physicalTermsNormsTable):
+                       iterations_of_obs_table, timeTable, normsTable, errorsTable, massesTable, physicalTermsNormsTable):
     
     iMin, iMax, jMin, jMax = grid.validGridIndices
     h = grid.characteristic_size
@@ -689,6 +700,9 @@ def getLastObservables(q, q_prep, currentTime, grid, params, spacePolynOrder, op
 
     if (any(do_obs_table[4:7+1])):
         iterations_of_obs_table = np.array(iterations_of_obs_table)
+        times_of_obs = np.zeros(len(iterations_of_obs_table))
+        for k, i in enumerate(iterations_of_obs_table) :
+            times_of_obs[k] = timeTable[i]
         # print("iterations_of_obs_table : \n", iterations_of_obs_table)
 
     if (do_obs_table[4]): # Sup norm of the solution (stability purposes)
@@ -699,7 +713,7 @@ def getLastObservables(q, q_prep, currentTime, grid, params, spacePolynOrder, op
         print("Max sur |v| : ", np.max(normsTable[:, YVEL]))
         print("Max sur |p| : ", np.max(normsTable[:, PRES]))
         print(" ")
-        makeObservableTablePlots(i_obs, iterations_of_obs_table, normsTable, params, h)
+        makeObservableTablePlots(i_obs, times_of_obs, normsTable, params, h)
     
     if (do_obs_table[5]): # Sup errors (consistency / convergence purposes) 
         i_obs = [5]
@@ -708,7 +722,7 @@ def getLastObservables(q, q_prep, currentTime, grid, params, spacePolynOrder, op
         print("Max de l'erreur sur v : ", np.max(errorsTable[1:, YVEL]))
         print("Max de l'erreur sur p : ", np.max(errorsTable[1:, PRES]))
         print(" ")
-        makeObservableTablePlots(i_obs, iterations_of_obs_table, errorsTable, params, h)
+        makeObservableTablePlots(i_obs, times_of_obs, errorsTable, params, h)
     
     if (do_obs_table[6]): # Total mass (conservativity purposes) 
         i_obs = [6]
@@ -717,7 +731,7 @@ def getLastObservables(q, q_prep, currentTime, grid, params, spacePolynOrder, op
         print("Max de masse totale de v : ", np.max(massesTable[:, YVEL]))
         print("Max de masse totale de p : ", np.max(massesTable[:, PRES]))
         print(" ")
-        makeObservableTablePlots(i_obs, iterations_of_obs_table, massesTable, params, h)
+        makeObservableTablePlots(i_obs, times_of_obs, massesTable, params, h)
     
     if (do_obs_table[7]): # ||grad P|| et ||div U||
         i_obs = [7]
@@ -725,11 +739,28 @@ def getLastObservables(q, q_prep, currentTime, grid, params, spacePolynOrder, op
         schemeChoice = params["scheme_choice"]
         dx, dy = grid.steps
 
-        physicalTerms = spatial_operators.getApproxDivFluxAndPhysicalTerms(q, grid, iMin, iMax, jMin, jMax, dx, dy, schemeChoice, operatorsCoeff)[1]
-        physicalTermsNormsTable.append(np.array([np.max(abs(physicalTerms[iMin:iMax+2, jMin:jMax+2, :-1])), np.max(abs(physicalTerms[iMin:iMax+2, jMin:jMax+2, -1]))]))
+        if spacePolynOrder > 0 :
+            physicalTerms = spatial_operators.get_evaluation_of_arbitrar_order_SUPG_physical_terms(q, iMin, iMax, jMin, jMax, spacePolynOrder, evolCoeffs)
+            physicalTermsNormsTable.append(np.array([np.max(abs(physicalTerms[iMin:iMax+1, jMin:jMax+1, :, :, :-1])), np.max(abs(physicalTerms[iMin:iMax+1, jMin:jMax+1, :, :, -1]))]))
+        else :
+            physicalTerms = spatial_operators.getApproxDivFluxAndPhysicalTerms(q, grid, iMin, iMax, jMin, jMax, dx, dy, schemeChoice, evolCoeffs)[1]
+            physicalTermsNormsTable.append(np.array([np.max(abs(physicalTerms[iMin:iMax+1, jMin:jMax+1, :-1])), np.max(abs(physicalTerms[iMin:iMax+1, jMin:jMax+1, -1]))]))
+            
         physicalTermsNormsTable = np.array(physicalTermsNormsTable)
+        if len(times_of_obs) == len(physicalTermsNormsTable) - 1 :
+            print("Manque un temps : le temps final (?). On l'ajoute")
+            times_of_obs = np.concatenate((times_of_obs, [currentTime]))
+        elif len(times_of_obs) == len(physicalTermsNormsTable) :
+            print("Les tailles concordent ! On ne fait rien !")
+        else :
+            print("len(times_of_obs) : ", len(times_of_obs))
+            print("len(physicalTermsNormsTable) : ", len(physicalTermsNormsTable))
+            raise Exception("getLastObservables physicalTerms : Problème de taille autre !")
 
+        
         print("Max de |grad P| : ", np.max(physicalTermsNormsTable[:, 0]))
         print("Max de |div U| : ", np.max(physicalTermsNormsTable[:, 1]))
+        # print("|grad P| : \n ", physicalTermsNormsTable[:, 0])
+        # print("|div U| : \n ", physicalTermsNormsTable[:, 1])
         print(" ")
-        makeObservableTablePlots(i_obs, iterations_of_obs_table, physicalTermsNormsTable, params, h)
+        makeObservableTablePlots(i_obs, times_of_obs, physicalTermsNormsTable, params, h)

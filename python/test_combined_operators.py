@@ -21,7 +21,7 @@ import time_operators
 # CONSTANT IN SPACE DATA
 
 # LINEAR SYSTEM OF DECOUPLED EQUATIONS
-def getTest1Coefficients(basisChoice, modificationChoice, spacePolynOrder, lamb):
+def getTest1Operators(basisChoice, modificationChoice, spacePolynOrder, dx, dy, alpha, h, lamb):
     evolCoeffs = np.zeros((20, 3, spacePolynOrder, spacePolynOrder)) 
     massCoeffs = np.zeros((20, 3, spacePolynOrder, spacePolynOrder))
 
@@ -46,7 +46,7 @@ def getTest1Solution(q, lamb, time, X, Y):
 
 
 # LINEAR SYSTEM OF COUPLED EQUATIONS : ROTATION AROUND omega
-def getTest2Coefficients(basisChoice, modificationChoice, spacePolynOrder, omega):
+def getTest2Operators(basisChoice, modificationChoice, spacePolynOrder, dx, dy, alpha, h, omega):
     a, b, c = omega
     evolCoeffs = np.zeros((20, 3, spacePolynOrder, spacePolynOrder)) 
     massCoeffs = np.zeros((20, 3, spacePolynOrder, spacePolynOrder))
@@ -100,7 +100,7 @@ def getTest2Solution(q, omega, time, X, Y):
 # NON CONSTANT IN SPACE DATA
 
 # LINEAR SYSTEM OF DECOUPLED EQUATIONS BUT WITH MASS MATRICES
-def getTest3Coefficients(basisChoice, modificationChoice, spacePolynOrder, dx, dy, alpha, h, lamb):
+def getTest3Operators(basisChoice, modificationChoice, spacePolynOrder, dx, dy, alpha, h, lamb):
     evolCoeffs = np.zeros((20, 3, spacePolynOrder, spacePolynOrder)) 
     massCoeffs = np.zeros((20, 3, spacePolynOrder, spacePolynOrder))
 
@@ -127,7 +127,7 @@ def getTest3Solution(q, lamb, time, X, Y):
 
 
 # LINEAR SYSTEM OF COUPLED EQUATIONS : ROTATION AROUND omega
-def getTest4Coefficients(basisChoice, modificationChoice, spacePolynOrder, dx, dy, alpha, h, omega):
+def getTest4Operators(basisChoice, modificationChoice, spacePolynOrder, dx, dy, alpha, h, omega):
     a, b, c = omega
     evolCoeffs = np.zeros((20, 3, spacePolynOrder, spacePolynOrder)) 
     massCoeffs = np.zeros((20, 3, spacePolynOrder, spacePolynOrder))
@@ -184,7 +184,7 @@ def getTest4Solution(q, omega, time, X, Y):
 # DECOUPLED LINEAR ADVECTIONS
 
 # 1D x-advection
-def getTest5Coefficients(basisChoice, modificationChoice, spacePolynOrder, dx, dy, alpha, h, c):
+def getTest5Operators(basisChoice, modificationChoice, spacePolynOrder, dx, dy, alpha, h, c):
     evolCoeffs = np.zeros((20, 3, spacePolynOrder, spacePolynOrder)) 
     massCoeffs = np.zeros((20, 3, spacePolynOrder, spacePolynOrder))
 
@@ -347,7 +347,7 @@ def getDeCUpdate_ADVECTION(q, dt, spacePolynOrder, nbSubTimeSteps, nbCorrections
 
 
 # Here, we only multiply the derivatives by the corresponding components of the velocity
-def getTest6Coefficients(basisChoice, modificationChoice, spacePolynOrder, dx, dy, alpha, h, c):
+def getTest6Operators(basisChoice, modificationChoice, spacePolynOrder, dx, dy, alpha, h, c):
     evolCoeffs = np.zeros((20, 3, spacePolynOrder, spacePolynOrder)) 
     massCoeffs = np.zeros((20, 3, spacePolynOrder, spacePolynOrder))
     
@@ -399,16 +399,58 @@ def get_flattened_quantity(q, xCellNumber, yCellNumber, spacePolynOrder):
 
 
 
+def getChoiceParameters(testChoice):
+    lamb_min, lamb_max = 0.5, 1.
+    c_min, c_max = 0.5, 1.
+
+    if testChoice == 1:
+        # TIRAGE UNIFORME SUR [-LAMB_MAX, -LAMB_MIN] U [LAMB_MIN, LAMB_MAX]
+        params = (2. * np.random.binomial(1, 0.5) - 1.) * ((lamb_max - lamb_min) * np.random.rand() + lamb_min)
+        getTestOperators = getTest1Operators
+        getTestSolution = getTest1Solution
+
+    elif testChoice == 2:
+        # Tirage d'un vecteur de norme 2pi uniforme sur la sphère
+        # tirage d'un vecteur gaussien
+        drawn_variable = np.random.randn(3)
+        # renormalisation
+        params = 2. * np.pi * drawn_variable / np.linalg.norm(drawn_variable, ord=2)
+        getTestOperators = getTest2Operators
+        getTestSolution = getTest2Solution
+
+    elif testChoice == 3:
+        # TIRAGE UNIFORME SUR [-LAMB_MAX, -LAMB_MIN] U [LAMB_MIN, LAMB_MAX]
+        params = (2. * np.random.binomial(1, 0.5) - 1.) * ((lamb_max - lamb_min) * np.random.rand() + lamb_min)
+        getTestOperators = getTest3Operators
+        getTestSolution = getTest3Solution
+
+    elif testChoice == 4:
+        # Tirage d'un vecteur de norme 2pi uniforme sur la sphère
+        # tirage d'un vecteur gaussien
+        drawn_variable = np.random.randn(3)
+        # renormalisation
+        params = 2. * np.pi * drawn_variable / np.linalg.norm(drawn_variable, ord=2)
+        getTestOperators = getTest4Operators
+        getTestSolution = getTest4Solution
+
+    elif testChoice == 5:
+        params = (2. * np.random.binomial(1, 0.5) - 1.) * ((c_max - c_min) * np.random.rand() + c_min)
+        getTestOperators = getTest5Operators
+        getTestSolution = getTest5Solution
+
+    elif testChoice == 6:
+        params = (2. * np.random.binomial(1, 0.5, 2) - 1.) * ((c_max - c_min) * np.random.rand(2) + c_min)
+        getTestOperators = getTest6Operators
+        getTestSolution = getTest6Solution
+
+    return params, getTestOperators, getTestSolution
+
+
 ####################################################################################################################
 
-#                                                  CONVERGENCE TEST                                                #
+#                                                ONE SIMULATION ONLY                                               #
 
 ####################################################################################################################
-
-
-
-
-
 
 
 
@@ -463,33 +505,7 @@ if (False) :
     print("Valeurs de départ : ", q_0[0, 0, 0, 0, XVEL], q_0[0, 0, 0, 0, YVEL], q_0[0, 0, 0, 0, PRES])
 
     ### Test choice 
-    if testChoice == 3:
-        # TIRAGE UNIFORME SUR [-LAMB_MAX, -LAMB_MIN] U [LAMB_MIN, LAMB_MAX]
-        lamb = (2. * np.random.binomial(1, 0.5) - 1.) * ((lamb_max - lamb_min) * np.random.rand() + lamb_min)
-        
-        params = lamb
-        getTestCoefficients = getTest3Coefficients
-        getTestSolution = getTest3Solution
-
-
-    elif testChoice == 4:
-        # Tirage d'un vecteur de norme 2pi uniforme sur la sphère
-        # tirage d'un vecteur gaussien
-        drawn_variable = np.random.randn(3)
-        # renormalisation
-        omega = 2. * np.pi * drawn_variable / np.linalg.norm(drawn_variable, ord=2)
-
-        params = omega
-        getTestCoefficients = getTest4Coefficients
-        getTestSolution = getTest4Solution
-
-
-    elif testChoice == 5:
-        c = (2. * np.random.binomial(1, 0.5) - 1.) * ((c_max - c_min) * np.random.rand() + c_min)
-
-        params = c
-        getTestCoefficients = getTest5Coefficients
-        getTestSolution = getTest5Solution
+    params, getTestOperators, getTestSolution = getChoiceParameters(testChoice)
 
     ### "4D" mesh for initial data
     xCoord = np.linspace(xL - dx * nGhost, xR + dx * nGhost, Nx + 2*nGhost, endpoint=False)
@@ -506,7 +522,7 @@ if (False) :
     q_ex = getTestSolution(q_0, params, 0., X, Y)
     
     # Operators coefficients depending on the choice
-    evolCoeffs, massCoeffs = getTestCoefficients(basisChoice, spacePolynOrder, params)
+    evolCoeffs, massCoeffs = getTestOperators(basisChoice, spacePolynOrder, params)
 
 
 
@@ -678,6 +694,171 @@ def getAdaptedTimeStepAndCFL(basisChoice, modificationChoice, alpha, CFL):
 
     return alpha, CFL
 
+
+
+####################################################################################################################
+
+#                                          1 DeC ITERATION CORRECTIONS TEST                                        #
+
+####################################################################################################################
+
+
+
+# Different corrections steps of 1 DeC iteration
+if (True) :
+# if (False) :
+    # PARAMETERS
+    ### meshes 
+    xL, xR, yL, yR = 0., 1., 0., 1.
+    nList = np.array(10**(np.linspace(1, 2, 5)), dtype='int')
+    # nList = np.array(10**(np.linspace(1, 2, 4, endpoint=False)), dtype='int')
+    print("nList : ", nList)
+    NxList = nList
+    NyList = nList
+    dxList = (xR - xL) / NxList
+    dyList = (yR - yL) / NyList
+    hList = np.zeros(len(nList))
+    nGhost = 2
+
+
+    ### stabilisation parameters
+    alpha = 0.5
+    CFL = 1.
+
+    ### basis and order
+    spacePolynOrder = 2
+    nbSubTimeSteps = 3
+    nbCorrections = 5
+    basisChoice = "basic"
+    modificationChoice = "highest_accuracy"
+
+    ### test choice : 
+    # 1: exp(lambda t) EDO || 2: 3D rotation EDO || 3: exp(lambd t) EDO w/ mass || 4: 3D rotation EDO w/ mass
+    # 5: 1D linear uncoupled system (3D) advection || 6: 2D linear scalar advection  
+    testChoice = 3
+
+    ### initial data
+    norm_q0_min, norm_q0_max = 1., 3.
+    lamb_min, lamb_max = 0.5, 1.
+    c_min, c_max = 0.5, 1.
+
+    ### plot options
+    # plotsLocation = "Plots/Combined/"
+    plotsLocation = "Plots/"
+
+
+    # INITIAL DATA DRAW
+    norm_q0 = (norm_q0_max - norm_q0_min) * np.random.rand() + norm_q0_min
+    drawn_variable_q0 = np.random.randn(3)
+    u0, v0, p0 = norm_q0 * abs(drawn_variable_q0) / np.linalg.norm(drawn_variable_q0, ord=2)
+    print("Valeurs de départ : ", u0, v0, p0)
+
+
+    ### Test choice
+    params, getTestOperators, getTestSolution = getChoiceParameters(testChoice)
+
+
+    # OBSERVABLES INITIALISATION
+    ### Array creation
+    corrections_errors = - np.ones((nbCorrections, len(nList)))
+
+    simuIndex = 0
+
+    for i in range(len(nList)) :
+
+        Nx = NxList[i]
+        Ny = NyList[i]
+        dx = dxList[i]
+        dy = dyList[i]
+        h = max(dx, dy)
+        hList[i] = h
+
+        # "First guess for dt"
+        dt = min(dx, dy)
+
+        # Adaptations of stabilisation parameters and dt
+        if (testChoice == 5) :
+
+            print("Adpatation de dx selon la condition CFL dt < dx / (2 |c|)")
+            dt = CFL * min(dx, dy) / (2. * abs(c))
+            print("Vérification de la condition CFL : ", dt < dx / (2 * abs(c)))
+
+        if (testChoice == 6) :
+            print("Adpatation de dx selon la condition CFL dt < dx / (2 |c|)")
+            dt = CFL * dx * dy / (abs(c[0]) * dy + abs(c[1]) * dx)
+
+        print("dt : ", dt)
+
+
+        # "4d" meshes creation for solutions
+        evolCoeffs, massCoeffs = getTestOperators(basisChoice, modificationChoice, spacePolynOrder, dx, dy, alpha, h, params)
+        iMin, iMax, jMin, jMax = nGhost, Nx + nGhost - 1, nGhost, Ny + nGhost - 1
+        xCoord = np.linspace(xL - dx * nGhost, xR + dx * nGhost, Nx + 2*nGhost, endpoint=False)
+        yCoord = np.linspace(yL - dy * nGhost, yR + dy * nGhost, Ny + 2*nGhost, endpoint=False)
+        X_FO, Y_FO = np.meshgrid(xCoord, yCoord, indexing='ij')
+        X, Y = np.zeros((2, Nx + 2*nGhost, Ny + 2*nGhost, spacePolynOrder, spacePolynOrder, 3)) 
+        for k in range(spacePolynOrder):
+            for l in range(spacePolynOrder):
+                for var in [XVEL, YVEL, PRES]:
+                    X[:, :, k, l, var] = X_FO + dx * (1. * k) / spacePolynOrder
+                    Y[:, :, k, l, var] = Y_FO + dy * (1. * l) / spacePolynOrder
+
+
+        # INITIAL DATA
+        q_0 = np.full((Nx + 2*nGhost, Ny + 2*nGhost, spacePolynOrder, spacePolynOrder, 3), [u0, v0, p0])
+        q_approx = getTestSolution(q_0, params, 0., X, Y)
+        q_exact = getTestSolution(q_0, params, 0.+dt, X, Y)
+
+        # EXTRACTION OF THE ONLY SCALAR VALUE IF SCALAR TEST :
+        if testChoice == 6 :
+            q_approx = getTestSolution(q_0, params, 0., X, Y)[:, :, :, :, 0]
+            q_exact = getTestSolution(q_0, params, 0.+dt, X, Y)[:, :, :, :, 0]
+
+
+        # ONE UPDATE
+        if testChoice == 6 :
+            _, corrections_errors[:, i] = getDeCUpdate_ADVECTION(q_approx, dt, spacePolynOrder, nbSubTimeSteps, nbCorrections, iMin, iMax, jMin, jMax, nGhost, massCoeffs, evolCoeffs)
+        else :
+            _, corrections_errors[:, i] = time_operators.getTestDeCUpdate(q_approx, dt, spacePolynOrder, nbSubTimeSteps, nbCorrections, iMin, iMax, jMin, jMax, nGhost, massCoeffs, evolCoeffs, q_exact)
+
+
+        simuIndex += 1
+
+
+    # REGRESSIONS POUR LES PENTES :
+    ### abscissas of the observations
+    X_obs = np.ones((len(nList), 2))
+    X_obs[:, 1] = np.log(hList)
+    X_obs_T = np.transpose(X_obs)
+
+    ### values for the different observations
+    Y_obs = np.transpose(np.log(corrections_errors))
+
+    ### Less square regression
+    A_obs = np.linalg.solve(X_obs_T @ X_obs, X_obs_T @ Y_obs)
+
+    # Plots
+    markers = ["o", "v", "^", "s", "d"]
+    with PdfPages(f"{plotsLocation}Test_{testChoice}_1DeC_{basisChoice}_{modificationChoice}_P{spacePolynOrder}M{nbSubTimeSteps}C{nbCorrections}") as pdf:
+        # Evolutions des erreurs sup :
+        plt.figure()
+        plt.title(f"Erreurs sup")
+        for k in range(nbCorrections) :
+            # Regression pour la pente 
+            plt.plot(hList, corrections_errors[k], label=f"P = {k}, pente : {round(A_obs[1, k], 3)}", marker=markers[k])
+        plt.grid(alpha=0.5, ls="--")
+        plt.xscale("log")
+        plt.yscale("log")
+        plt.xlabel("h")
+        plt.ylabel("$||q^{{(P), M}} - q(t + \\Delta t)||_{{\\infty}}$")
+        plt.legend()
+        pdf.savefig()
+        plt.close()
+
+
+
+
+
 ####################################################################################################################
 
 #                                                  CONVERGENCE TEST                                                #
@@ -686,11 +867,9 @@ def getAdaptedTimeStepAndCFL(basisChoice, modificationChoice, alpha, CFL):
 
 
 
-
-
 # CONVERGENCE TEST : END TIME ERRORS WITH VARRYING Nx AND Ny
-if (True) :
-# if (False) :
+# if (True) :
+if (False) :
     # PARAMETERS
     ### meshes 
     xL, xR, yL, yR = 0., 1., 0., 1.
@@ -709,7 +888,7 @@ if (True) :
 
     ### stabilisation parameters
     alpha = 0.005
-    CFL = 0.1
+    CFL = 1.
 
     ### basis and order
     spacePolynOrder = 2
@@ -721,7 +900,7 @@ if (True) :
     ### test choice : 
     # 1: exp(lambda t) EDO || 2: 3D rotation EDO || 3: exp(lambd t) EDO w/ mass || 4: 3D rotation EDO w/ mass
     # 5: 1D linear uncoupled system (3D) advection || 6: 2D linear scalar advection  
-    testChoice = 5
+    testChoice = 3
 
     ### initial data
     norm_q0_min, norm_q0_max = 1., 3.
@@ -740,45 +919,7 @@ if (True) :
 
 
     ### Test choice
-    if testChoice == 1:
-        # TIRAGE UNIFORME SUR [-LAMB_MAX, -LAMB_MIN] U [LAMB_MIN, LAMB_MAX]
-        params = (2. * np.random.binomial(1, 0.5) - 1.) * ((lamb_max - lamb_min) * np.random.rand() + lamb_min)
-        getTestCoefficients = getTest1Coefficients
-        getTestSolution = getTest1Solution
-
-    elif testChoice == 2:
-        # Tirage d'un vecteur de norme 2pi uniforme sur la sphère
-        # tirage d'un vecteur gaussien
-        drawn_variable = np.random.randn(3)
-        # renormalisation
-        params = 2. * np.pi * drawn_variable / np.linalg.norm(drawn_variable, ord=2)
-        getTestCoefficients = getTest2Coefficients
-        getTestSolution = getTest2Solution
-
-    elif testChoice == 3:
-        # TIRAGE UNIFORME SUR [-LAMB_MAX, -LAMB_MIN] U [LAMB_MIN, LAMB_MAX]
-        params = (2. * np.random.binomial(1, 0.5) - 1.) * ((lamb_max - lamb_min) * np.random.rand() + lamb_min)
-        getTestCoefficients = getTest3Coefficients
-        getTestSolution = getTest3Solution
-
-    elif testChoice == 4:
-        # Tirage d'un vecteur de norme 2pi uniforme sur la sphère
-        # tirage d'un vecteur gaussien
-        drawn_variable = np.random.randn(3)
-        # renormalisation
-        params = 2. * np.pi * drawn_variable / np.linalg.norm(drawn_variable, ord=2)
-        getTestCoefficients = getTest4Coefficients
-        getTestSolution = getTest4Solution
-
-    elif testChoice == 5:
-        params = (2. * np.random.binomial(1, 0.5) - 1.) * ((c_max - c_min) * np.random.rand() + c_min)
-        getTestCoefficients = getTest5Coefficients
-        getTestSolution = getTest5Solution
-
-    elif testChoice == 6:
-        params = (2. * np.random.binomial(1, 0.5, 2) - 1.) * ((c_max - c_min) * np.random.rand(2) + c_min)
-        getTestCoefficients = getTest6Coefficients
-        getTestSolution = getTest6Solution
+    params, getTestOperators, getTestSolution = getChoiceParameters(testChoice)
 
 
     # OBSERVABLES INITIALISATION
@@ -823,7 +964,7 @@ if (True) :
 
 
         # "4d" mesh creation for solutions
-        evolCoeffs, massCoeffs = getTestCoefficients(basisChoice, modificationChoice, spacePolynOrder, dx, dy, alpha, h, params)
+        evolCoeffs, massCoeffs = getTestOperators(basisChoice, modificationChoice, spacePolynOrder, dx, dy, alpha, h, params)
         iMin, iMax, jMin, jMax = nGhost, Nx + nGhost - 1, nGhost, Ny + nGhost - 1
         xCoord = np.linspace(xL - dx * nGhost, xR + dx * nGhost, Nx + 2*nGhost, endpoint=False)
         yCoord = np.linspace(yL - dy * nGhost, yR + dy * nGhost, Ny + 2*nGhost, endpoint=False)

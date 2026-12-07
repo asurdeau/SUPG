@@ -6,19 +6,19 @@ grid_parameters :
     yR : 1.
 
   mesh_parameters : # Nx and Ny are the NUMBER OF CELLS, NOT POINTS !!!
-    Nx : 100
-    Ny : 100
+    Nx : 40
+    Ny : 40
     nGhost : 2
 
 
 time_parameters : 
-  end_time : 1.
-  CFL_number : 0.492
+  end_time : 100.
+  CFL_number : 0.1
 
 
 
-# nList : [10, 20, 40, 80, 160]
-nList : [20, 40, 80, 160]
+nList : [10, 20, 40, 80, 160]
+# nList : [40, 80, 160, 320]
 
 
 
@@ -26,26 +26,26 @@ scheme_choice : 4      # 1 : CLASSICAL FV UPWIND || 2 : LUMPED SUPG || 3 : "À l
                        # -1 : test
 
 order :    # The theoretical order of DeC is min(space_polyn_order+1, 2*sub_time_steps, correction_number)
-  space_polyn_order : 3              # 0 : 1st order w 1st order only routines, 1 : 1st order w arbitrar order routines, etc...
-  sub_time_steps : 2                 # Number of sub timesteps !! 
-  correction_number : 3
+  space_polyn_order : 1              # 0 : 1st order w 1st order only routines, 1 : 1st order w arbitrar order routines, etc...
+  sub_time_steps : 1                 # Number of sub timesteps !! 
+  correction_number : 2
 
 
-basis_choice : "basic"               # "basic", "LGLo"
+basis_choice : "quadrLGLo"               # "basic", "LGLo", "quadrLGLo"
 
 
-modifcation_choice : ""                # "", "highest_accuracy", "SP", "test"
+modifcation_choice : ""                # "", "highest_accuracy", "GlobalFlux", "test"
 
 
-stabilisation_factor : 0.089
+stabilisation_factor : 0.5
 
 
-observables_choices : [8]                # 1: 1d Plots of solutions || 2: 2d Plots of solutions || 3: 2d Plots of norm of the difference
+observables_choices : [2, 7]             # 1: 1d Plots of solutions || 2: 2d Plots of solutions || 3: 2d Plots of norm of the difference
                                          # 4: norms of the approx sol || 5: Errors w/ exact || 6: total mass || 7: Physical Terms
                                          # 8: CV tests || 9: series of tests ||
 
 
-simulation_choice : 2                    # 1: cst || 2 : analytical periodic || 3: stationary vortex
+simulation_choice : 3                    # 1: cst || 2 : analytical periodic || 3: stationary vortex
                                          # 4: cst + perturbation || 5: stationary vortex + pressure perturbation
                                          # 6: 0 + noise || 7: checkerboards
 
@@ -72,16 +72,18 @@ solution_parameters :
 
 plot_parameters :
   # Common parameters
-  plot_loc : "Plots/Tests/smooth_flow"
+  plot_loc : "Plots/Tests/Vortex/"
   # 2d and 1d plots parameters
   nb_plots : 11             # Counting the initial one ! If < 1 no gif !
-  number_visualisation_points : 5
+  number_visualisation_points : 0
   do_pdf_plot : y           # y -> yes || anything else -> no (no "" but still counted as a string)
-  do_exact_pdf_plot : y
+  do_exact_pdf_plot : 
   do_gif_plot : 
   do_exact_gif_plot :
   gif_time : 1.             # en s 
   # 2d parameters
+  y_val : ""              # "" or "log"
+  plot_type : "pcolormesh"  # "pcolormesh" or "contour"
   levels : 10               # number of levels for contour 2d plots
   # 1d parameters
   section : 3               # 1 : horizontal middle || 2 : vertical middle || 3 : diagonal

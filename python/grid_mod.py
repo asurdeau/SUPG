@@ -34,10 +34,19 @@ class gridOperator:
         else :
             X_HO, Y_HO = np.zeros( ((2, ) + np.shape(X) + (spacePolynOrder, spacePolynOrder,)) )
 
+            basisChoice = params["basis_choice"]
+            if basisChoice == "basic" :
+                unitCellPoints = np.linspace(0, 1, spacePolynOrder, endPoint = False)
+            elif basisChoice == "LGLo" or basisChoice == "quadrLGLo" :
+                unitCellPoints = self.getUnitLGLoNodes(spacePolynOrder+1)
+            else :
+                raise Exception("grid_mod.__init__ : Unknown basis !")
+
+
             for k in range(spacePolynOrder):
                 for l in range(spacePolynOrder):
-                    X_HO[:, :, k, l] = X + (1. * k) / spacePolynOrder * dx
-                    Y_HO[:, :, k, l] = Y + (1. * l) / spacePolynOrder * dy
+                    X_HO[:, :, k, l] = X + unitCellPoints[k] * dx
+                    Y_HO[:, :, k, l] = Y + unitCellPoints[l] * dy
 
             self.validGrid = X_HO, Y_HO
 
@@ -82,20 +91,18 @@ class gridOperator:
     def dirichlet(self, q) :
         iMin, iMax, jMin, jMax = self.validGridIndices
 
-
         # Dirichlet homogène 0 pour les vitesses
         # bande verticale à gauche 
-        q[:iMin+1, :, :] = 0.
+        q[:iMin+1, :] = 0.
 
         # bande verticale à droite
-        q[iMax+1:, :, :] = 0.
+        q[iMax+1:, :] = 0.
 
         # bande horizontale en bas
-        q[:, :jMin+1, :] = 0.
+        q[:, :jMin+1] = 0.
 
         # bande horizontale en haut
-        q[:, jMax+1:, :] = 0.
-
+        q[:, jMax+1:] = 0.
 
         # Dirichlet homogène 1 pour la pression
         # bande verticale à gauche 
@@ -109,7 +116,6 @@ class gridOperator:
 
         # bande horizontale en haut
         q[:, jMax+1:, PRES] = 1.
-
         return q
     
 
@@ -132,3 +138,23 @@ class gridOperator:
         test = test and (abs(q[:, jMax+1:] - q[:, jMin:jMin+nGhost]) < 1.e-14).all()
 
         return test
+
+
+    # RETURNS THE LGLo NODES ON [0, 1] !!!
+    def getUnitLGLoNodes(self, N):
+
+        if N == 2 :
+            nodes = np.array([0., 1.])
+        elif N == 3 :
+            nodes = np.array([0., 0.5, 1.])
+        elif N == 4 :
+            nodes = np.array([0., 0.5 - np.sqrt(5.)/10., 0.5 + np.sqrt(5.)/10., 1.])
+        elif N == 5 :
+            nodes = np.array([0., 0.5 - np.sqrt(21.)/14., 0.5, 0.5 + np.sqrt(21.)/14., 1.])
+        elif N == 6 :
+            nodes = np.array([0., 0.5 - np.sqrt(147. + 42. * np.sqrt(7.))/42., 0.5 - np.sqrt(147. - 42. * np.sqrt(7.))/42. \
+                            , 0.5 + np.sqrt(147. - 42. * np.sqrt(7.))/42., 0.5 + np.sqrt(147. + 42. * np.sqrt(7.))/42., 1.])
+        else :
+            raise Exception("grid_mod.getUnitLGLoNodes : number of points not valid !")
+
+        return nodes

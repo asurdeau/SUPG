@@ -712,7 +712,7 @@ def extract_operators_improved(dx, dy):
     ### uEq_uTerm : derivée seconde en x et masse en y
     coeffs[0, :] = np.array([-1., 2., -1.]) / dx
     coeffs[1, :] = np.array([1., 4., 1.]) / 6.
-    coeffs[1, :] = np.array([1., 2., 1.]) / 4.
+    # coeffs[1, :] = np.array([1., 2., 1.]) / 4.
 
     ### uEq_vTerm : derivées simples mais diffusion par dx
     coeffs[2, :] = np.array([-1., 0, 1.]) / 2.
@@ -731,7 +731,7 @@ def extract_operators_improved(dx, dy):
 
     ### vEq_vTerm : masse en x et derivée seconde en y
     coeffs[8, :] = np.array([1., 4., 1.]) /  6.
-    coeffs[8, :] = np.array([1., 2., 1.]) / 4.
+    # coeffs[8, :] = np.array([1., 2., 1.]) / 4.
     coeffs[9, :] = np.array([-1., 2., -1.]) / dy
 
     ### vEq_pTerm : masse en x et derivée simple en y
@@ -744,11 +744,11 @@ def extract_operators_improved(dx, dy):
     ### pEq_uTerm : derivée simple en x et masse en y
     coeffs[12, :] = np.array([1., 0, -1.]) / 2. / dx
     coeffs[13, :] = np.array([1., 4., 1.]) / 6.
-    coeffs[13, :] = np.array([1., 2., 1.]) / 4.
+    # coeffs[13, :] = np.array([1., 2., 1.]) / 4.
 
     ### pEq_vTerm : masse en x et derivée simple en y
     coeffs[14, :] = np.array([1., 4., 1.]) / 6.
-    coeffs[14, :] = np.array([1., 2., 1.]) / 4.
+    # coeffs[14, :] = np.array([1., 2., 1.]) / 4.
     coeffs[15, :] = np.array([1., 0, -1.]) / 2. / dy
 
     ### pEq_pTerms
@@ -1349,26 +1349,26 @@ def get_evaluation_of_arbitrar_order_SUPG_weighted_mass_operator(q, iMin, iMax, 
 
 ####################################################################################################################
 
-
+# LES OPERATEURS SONT DECOMPOSES EN 3 : UN QUI AGIT EN +1, UN AUTRE EN 0 ET LE DERNIER EN -1
 # [i+1 coeffs], [i coeffs], [i-1 coeffs]
 def getBasicLagElementsStandardOperators(spacePolynOrder):
     # STANDARDS OPERATORS
     if spacePolynOrder == 1:
-      ### P1 BASIC LAGRANGE BASIS OPERATORS
+      ### P1 BASIC LAGRANGE OPERATORS
       mass = np.array([[[1]], [[4]], [[1]]], dtype=float) / 6.
       left_der = np.array([[[-1]], [[0]], [[1]]], dtype=float) / 2.
       right_der = - left_der
       second_der = np.array([[[-1]], [[2]], [[-1]]], dtype=float)
 
     elif spacePolynOrder == 2:
-      ### P2 BASIC LAGRANGE BASIS OPERATORS
+      ### P2 BASIC LAGRANGE OPERATORS
       mass = np.array([[[- 1, 0], [2, 0]], [[8, 2], [2, 16]], [[-1, 2], [0, 0]]], dtype=float) / 30.
       left_der = np.array([[[1, 0], [-4, 0]], [[0, -4], [4, 0]], [[-1, 4], [0, 0]]], dtype=float) / 6.
       right_der = - left_der
       second_der = np.array([[[1, 0], [-8, 0]], [[14, -8], [-8, 16]], [[1, -8], [0, 0]]], dtype=float) / 3.
 
     elif spacePolynOrder == 3:
-      ### P3 BASIC LAGRANGE BASIS OPERATORS
+      ### P3 BASIC LAGRANGE OPERATORS
       mass = np.array([[[19, 0, 0], [-36, 0, 0], [99, 0, 0]], [[256, 99, -36], [99, 648, -81], [-36, -81, 648]], [[19, -36, 99], [0, 0, 0], [0, 0, 0]]], dtype=float) / 1680.
       left_der = np.array([[[-7, 0, 0], [24, 0, 0], [-57, 0, 0]], [[0, -57, 24], [57, 0, -81], [-24, 81, 0]], [[7, -24, 57], [0, 0, 0], [0, 0, 0]]], dtype=float) / 80.
       right_der = - left_der
@@ -1388,10 +1388,10 @@ def getLGLoElementsStandardOperators(spacePolynOrder):
       return getBasicLagElementsStandardOperators(spacePolynOrder)
     
     elif spacePolynOrder == 3:
-      ### P3 LGLo LAGRANGE BASIS OPERATORS
+      ### P3 LGLo OPERATORS
       mass = np.array([[[1, 0, 0], [-sqrt(5.), 0, 0], [sqrt(5.), 0, 0]] \
-                       , [[12, sqrt(5.), -sqrt(5.)], [sqrt(5.), 30., 5.] \
-                       , [-sqrt(5), 5., 30.]], [[1, -sqrt(5.), sqrt(5.)], [0, 0, 0], [0, 0, 0]]] \
+                       , [[12, sqrt(5.), -sqrt(5.)], [sqrt(5.), 30., 5.], [-sqrt(5), 5., 30.]] \
+                       , [[1, -sqrt(5.), sqrt(5.)], [0, 0, 0], [0, 0, 0]]] \
                        , dtype=float) / 84.
 
       left_der = np.array([[[-2, 0, 0], [-5. + 5.*sqrt(5), 0, 0], [-5. - 5.*sqrt(5), 0, 0]] \
@@ -1412,13 +1412,33 @@ def getLGLoElementsStandardOperators(spacePolynOrder):
     return mass, left_der, right_der, second_der
 
 
+
+def getLGLoElementsStandardOperatorsWithQuadratures(spacePolynOrder):
+    # STANDARDS OPERATORS WITH QUADRATURE : EVERYTHING IS UNCHANGED EXCEPT THE MASS : BECOMES THE LUMPED VERSION
+    _, left_der, right_der, second_der = getLGLoElementsStandardOperators(spacePolynOrder)
+
+    if spacePolynOrder == 1 :
+      diag_entries = np.array([1], dtype=float)
+    elif spacePolynOrder == 2 :
+      diag_entries = np.array([1, 2], dtype=float) / 3.
+    elif spacePolynOrder == 3 :
+      diag_entries = np.array([2, 5, 5], dtype=float) / 12.
+    else :
+      raise Exception("getLGLoElementsStandardOperators : operators not implemented yet")
+
+    mass = np.array([np.zeros((spacePolynOrder, spacePolynOrder)), np.diag(diag_entries), np.zeros((spacePolynOrder, spacePolynOrder))], dtype = float)
+    
+
+    return mass, left_der, right_der, second_der
+
+
 ####################################################################################################################
 
-#                                     INDIVIDUAL OPERATORS : THE MODIFIED ONES                                     #
+#                                   INDIVIDUAL OPERATORS : THE HIGHEST ACCUARCY                                    #
 
 ####################################################################################################################
 
-
+# LES OPERATEURS SONT DECOMPOSES EN 3 : UN QUI AGIT EN +1, UN AUTRE EN 0 ET LE DERNIER EN -1
 # [i+1 coeffs], [i coeffs], [i-1 coeffs]
 def getBasicLagElementsHighestAccuracyOperators(spacePolynOrder):
     # STANDARDS OPERATORS
@@ -1431,7 +1451,7 @@ def getBasicLagElementsHighestAccuracyOperators(spacePolynOrder):
       second_der = np.array([[[-1]], [[2]], [[-1]]], dtype=float)
 
     elif spacePolynOrder == 2:
-      ### P2 BASIC LAGRANGE BASIS HIGHEST ACCURACY OPERATORS
+      ### P2 BASIC LAGRANGE HIGHEST ACCURACY OPERATORS
       mass = np.array([[[- 1, 0], [2, 0]], [[8, 2], [2, 16]], [[-1, 2], [0, 0]]], dtype=float) / 30.
       left_der = np.array([[[1, 2], [-58, 2]], [[-20, -32], [88, -20]], [[-13, 62], [2, -14]]], dtype=float) / 90.
       right_der = - left_der
@@ -1444,81 +1464,69 @@ def getBasicLagElementsHighestAccuracyOperators(spacePolynOrder):
     return mass, left_der, right_der, second_der
 
 
+
+
+####################################################################################################################
+
+#                                  INDIVIDUAL OPERATORS : THE GLOBAL FLUX ONES                                     #
+
+####################################################################################################################
+
+# LES OPERATEURS SONT DECOMPOSES EN 3 : UN QUI AGIT EN +1, UN AUTRE EN 0 ET LE DERNIER EN -1
+# [i+1 coeffs], [i coeffs], [i-1 coeffs]
+
+def getLGLoElementsGlobalFluxOperatorsWithQuadratures(spacePolynOrder):
+    # STANDARDS OPERATORS WITH QUADRATURE
+    mass, left_der, right_der, second_der = getLGLoElementsStandardOperatorsWithQuadratures(spacePolynOrder)
+
+
+    # globalFlux operators computation :
+    if spacePolynOrder == 1:
+      ### P1 OPERATORS
+      globalFlux_mass = np.array([[[1]], [[2]], [[1]]], dtype=float) / 4.
+      globalFlux_derivative = np.array([[[-1]], [[0]], [[1]]], dtype=float) / 2.
+
+    elif spacePolynOrder == 2:
+      ### P2 OPERATORS
+      globalFlux_mass = np.array([[[- 1, 0], [2, 0]], [[4, 2], [2, 8]], [[-1, 2], [0, 0]]], dtype=float) / 18.
+      globalFlux_derivative = left_der
+
+    elif spacePolynOrder == 3:
+      ### P3 OPERATORS
+      globalFlux_mass = np.array([[[1, 0, 0], [-sqrt(5.), 0, 0], [sqrt(5.), 0, 0]] \
+                                  , [[6, sqrt(5.), -sqrt(5.)], [sqrt(5.), 15, 5], [-sqrt(5.), 5, 15]] \
+                                  , [[1., -sqrt(5.), sqrt(5.)], [0, 0, 0], [0, 0, 0]]] \
+                                  , dtype=float) / 48.
+      globalFlux_derivative = np.array([[[-2, 0, 0], [-5. + 5.*sqrt(5.), 0, 0], [-5. - 5.*sqrt(5.), 0, 0]] \
+                                        , [[0, -5. - 5.*sqrt(5.), -5. + 5.*sqrt(5.)], [5. + 5.*sqrt(5.), 0, - 10.*sqrt(5.)], [5. - 5.*sqrt(5.), 10.*sqrt(5.), 0]] \
+                                        , [[2., 5. - 5.*sqrt(5.), 5. + 5.*sqrt(5.)], [0, 0, 0], [0, 0, 0]]] \
+                                        , dtype=float) / 24.
+
+    return mass, left_der, right_der, second_der, globalFlux_mass, globalFlux_derivative
+
 ####################################################################################################################
 
 #                              SYSTEM MASS AND SYSTEM EVOLUTION OPERATORS ASSEMBLING                               #
 
 ####################################################################################################################
 
-# LES OPERATEURS SONT DECOMPOSES EN 3 : UN QUI AGIT EN +1, UN AUTRE EN 0 ET LE DERNIER EN -1
-# NO MULTIPLICATION BY THE INVERSE OF THE LUMPED MASS
-def get_arbitrar_order_SUPG_evolution_operator_coeffs(basisChoice, modificationChoice, spacePolynOrder, dx, dy, alpha, h):
-    evolCoeffs = np.zeros((20, 3, spacePolynOrder, spacePolynOrder), dtype=np.float64)
-
-    if basisChoice == "basic" :
-      if modificationChoice == "" :
-        mass, left_der, right_der, second_der = getBasicLagElementsStandardOperators(spacePolynOrder)
-      elif modificationChoice == "highest_accuracy" :
-        mass, left_der, right_der, second_der = getBasicLagElementsHighestAccuracyOperators(spacePolynOrder)
-      else :
-        raise Exception("evolution_operators_ceoffs : The modifcation choice is unreckognized")
-      
-    elif basisChoice == "LGLo" :
-      mass, left_der, right_der, second_der = getLGLoElementsStandardOperators(spacePolynOrder)
-
-    else :
-      raise Exception("evolution_operators_ceoffs : The basis choice is unreckognized")
-
-
-    # U EQUATION
-    ### uEq_uTerm : dx / 2 * derivée seconde en x et masse en y
-    evolCoeffs[0] = alpha * h * second_der / dx**2
-    evolCoeffs[1] = mass
-
-    ### uEq_vTerm : dx / 2 * derivée simple en x et derivée simple y
-    evolCoeffs[2] = alpha * h * left_der / dx
-    evolCoeffs[3] = right_der / dy
-
-    ### uEq_pTerm : derivée simple en x et masse en y
-    evolCoeffs[4] = right_der / dx
-    evolCoeffs[5] = mass
-
-    # V EQUATION
-    ### vEq_uTerm : derivée simple en x et dy / 2 * derivée simple y
-    evolCoeffs[6] = right_der / dx
-    evolCoeffs[7] = alpha * h * left_der / dy
-
-    ### vEq_vTerm : masse en x et dy / 2 * derivée seconde en y
-    evolCoeffs[8] = mass
-    evolCoeffs[9] = alpha * h * second_der / dy**2
-
-    ### vEq_pTerm : masse en x et derivée simple en y
-    evolCoeffs[10] = mass
-    evolCoeffs[11] = right_der / dy
-
-    # P EQUATION
-    ### pEq_uTerm : derivée simple en x et masse en y
-    evolCoeffs[12] = right_der / dx
-    evolCoeffs[13] = mass
-
-    ### pEq_vTerm : masse en x et derivée simple en y
-    evolCoeffs[14] = mass
-    evolCoeffs[15] = right_der / dy
-
-    ### pEq_pTerms
-    evolCoeffs[16] = alpha * h * second_der / dx**2
-    evolCoeffs[17] = mass
-
-    evolCoeffs[18] = mass
-    evolCoeffs[19] = alpha * h * second_der / dy**2
-
-    return evolCoeffs
-
-
-
-
-# LES OPERATEURS SONT DECOMPOSES EN 3 : UN QUI AGIT EN +1, UN AUTRE EN 0 ET LE DERNIER EN -1
+# SELECTOR, DEPENDING ON THE MODIFICATION CHOICE
 def get_arbitrar_order_SUPG_weighted_evolution_operator_coeffs(basisChoice, modificationChoice, spacePolynOrder, dx, dy, alpha, h):
+   if modificationChoice == "" or modificationChoice == "highest_accuracy" :
+      return get_arbitrar_order_standard_SUPG_weighted_evolution_operator_coeffs(basisChoice, modificationChoice, spacePolynOrder, dx, dy, alpha, h)
+   elif modificationChoice == "GlobalFlux" :
+      return get_arbitrar_order_global_flux_SUPG_weighted_evolution_operator_coeffs(basisChoice, modificationChoice, spacePolynOrder, dx, dy, alpha, h)
+   else :
+      raise Exception("\n     get_arbitrar_order_SUPG_weighted_evolution_operator_coeffs : \n     The modifcation choice is unreckognized")
+
+
+def get_arbitrar_order_SUPG_weighted_mass_operator_coeffs(basisChoice, modificationChoice, spacePolynOrder, dx, dy, alpha, h):
+   if modificationChoice == "" or modificationChoice == "highest_accuracy" or modificationChoice == "GlobalFlux":
+      return get_arbitrar_order_standard_SUPG_weighted_mass_operator_coeffs(basisChoice, modificationChoice, spacePolynOrder, dx, dy, alpha, h)
+   
+
+
+def get_arbitrar_order_standard_SUPG_weighted_evolution_operator_coeffs(basisChoice, modificationChoice, spacePolynOrder, dx, dy, alpha, h):
     evolCoeffs = np.zeros((20, 3, spacePolynOrder, spacePolynOrder), dtype=np.float64)
 
     if basisChoice == "basic" :
@@ -1527,13 +1535,16 @@ def get_arbitrar_order_SUPG_weighted_evolution_operator_coeffs(basisChoice, modi
       elif modificationChoice == "highest_accuracy" :
         mass, left_der, right_der, second_der = getBasicLagElementsHighestAccuracyOperators(spacePolynOrder)
       else :
-        raise Exception("evolution_operators_ceoffs : The modifcation choice is unreckognized")
+        raise Exception("\n     get_arbitrar_order_standard_SUPG_weighted_evolution_operator_coeffs : \n     The modifcation choice is unreckognized")
       
     elif basisChoice == "LGLo" :
       mass, left_der, right_der, second_der = getLGLoElementsStandardOperators(spacePolynOrder)
 
+    elif basisChoice == "quadrLGLo" :
+      mass, left_der, right_der, second_der = getLGLoElementsStandardOperatorsWithQuadratures(spacePolynOrder)
+
     else :
-      raise Exception("evolution_operators_ceoffs : The basis choice is unreckognized")
+      raise Exception("\n     get_arbitrar_order_standard_SUPG_weighted_evolution_operator_coeffs : \n     The basis choice is unreckognized")
 
 
     # U EQUATION
@@ -1590,7 +1601,7 @@ def get_arbitrar_order_SUPG_weighted_evolution_operator_coeffs(basisChoice, modi
 
 
 # LES OPERATEURS SONT DECOMPOSES EN 3 : UN QUI AGIT EN +1, UN AUTRE EN 0 ET LE DERNIER EN -1
-def get_arbitrar_order_SUPG_weighted_mass_operator_coeffs(basisChoice, modificationChoice, spacePolynOrder, dx, dy, alpha, h):
+def get_arbitrar_order_standard_SUPG_weighted_mass_operator_coeffs(basisChoice, modificationChoice, spacePolynOrder, dx, dy, alpha, h):
     massCoeffs = np.zeros((18, 3, spacePolynOrder, spacePolynOrder))
 
     if basisChoice == "basic" :
@@ -1599,13 +1610,16 @@ def get_arbitrar_order_SUPG_weighted_mass_operator_coeffs(basisChoice, modificat
       elif modificationChoice == "highest_accuracy" :
         mass, left_der = getBasicLagElementsHighestAccuracyOperators(spacePolynOrder)[0:2]
       else :
-        raise Exception("mass_operators_ceoffs : The modifcation choice is unreckognized")
+        raise Exception("\n     get_arbitrar_order_standard_SUPG_weighted_mass_operator_coeffs : \n     The modifcation choice is unreckognized")
       
     elif basisChoice == "LGLo" :
       mass, left_der = getLGLoElementsStandardOperators(spacePolynOrder)[0:2]
 
+    elif basisChoice == "quadrLGLo" :
+      mass, left_der = getLGLoElementsStandardOperatorsWithQuadratures(spacePolynOrder)[0:2]
+
     else :
-      raise Exception("mass_operators_ceoffs : The basis choice is unreckognized")
+      raise Exception("\n     get_arbitrar_order_standard_SUPG_weighted_mass_operator_coeffs : \n     The basis choice is unreckognized")
 
 
     # U EQUATION
@@ -1614,19 +1628,13 @@ def get_arbitrar_order_SUPG_weighted_mass_operator_coeffs(basisChoice, modificat
     massCoeffs[1] = mass
 
     ### uEq_vTerm : rien
-    massCoeffs[2] = 0.
-    massCoeffs[3] = 0.
 
     ### uEq_pTerm : derivée simple en x et masse en y
     massCoeffs[4] = alpha * h * left_der / dx
     massCoeffs[5] = mass
-    # massCoeffs[4] = 0.
-    # massCoeffs[5] = 0.
 
     # V EQUATION
     ### vEq_uTerm : rien
-    massCoeffs[6] = 0.
-    massCoeffs[7] = 0.
 
     ### vEq_vTerm : masses
     massCoeffs[8] = mass
@@ -1635,21 +1643,15 @@ def get_arbitrar_order_SUPG_weighted_mass_operator_coeffs(basisChoice, modificat
     ### vEq_pTerm : masse en x et derivée simple en y
     massCoeffs[10] = mass
     massCoeffs[11] = alpha * h * left_der / dy
-    # massCoeffs[10] = 0.
-    # massCoeffs[11] = 0.
 
     # P EQUATION
     ### pEq_uTerm : derivée simple en x et masse en y
     massCoeffs[12] = alpha * h * left_der / dx
     massCoeffs[13] = mass
-    # massCoeffs[12] = 0.
-    # massCoeffs[13] = 0.
 
     ### pEq_vTerm : masse en x et derivée simple en y
     massCoeffs[14] = mass
     massCoeffs[15] = alpha * h * left_der / dy
-    # massCoeffs[14] = 0.
-    # massCoeffs[15] = 0.
 
     ### pEq_pTerm
     massCoeffs[16] = mass
@@ -1666,11 +1668,62 @@ def get_arbitrar_order_SUPG_weighted_mass_operator_coeffs(basisChoice, modificat
 
 
 
+def get_arbitrar_order_global_flux_SUPG_weighted_evolution_operator_coeffs(basisChoice, modificationChoice, spacePolynOrder, dx, dy, alpha, h):
+    evolCoeffs = np.zeros((20, 3, spacePolynOrder, spacePolynOrder), dtype=np.float64)
+
+    if basisChoice == "quadrLGLo" :
+      mass, left_der, right_der, second_der, global_flux_mass, global_flux_derivative = getLGLoElementsGlobalFluxOperatorsWithQuadratures(spacePolynOrder)
+    else :
+      raise Exception("\n     get_arbitrar_order_global_flux_SUPG_weighted_evolution_operator_coeffs : " \
+      "\n     The basis choice is unreckognized or not implemented yet !")
+
+    # U EQUATION
+    ### uEq_uTerm : dx / 2 * derivée seconde en x et masse en y
+    evolCoeffs[0] = alpha * h * second_der / dx**2
+    evolCoeffs[1] = global_flux_mass
+
+    ### uEq_vTerm : dx / 2 * derivée simple en x et derivée simple y
+    evolCoeffs[2] = alpha * h * global_flux_derivative / dx
+    evolCoeffs[3] = right_der / dy
+
+    ### uEq_pTerm : derivée simple en x et masse en y
+    evolCoeffs[4] = right_der / dx
+    evolCoeffs[5] = mass
+
+    # V EQUATION
+    ### vEq_uTerm : derivée simple en x et dy / 2 * derivée simple y
+    evolCoeffs[6] = right_der / dx
+    evolCoeffs[7] = alpha * h * global_flux_derivative / dy
+
+    ### vEq_vTerm : masse en x et dy / 2 * derivée seconde en y
+    evolCoeffs[8] = global_flux_mass
+    evolCoeffs[9] = alpha * h * second_der / dy**2
+
+    ### vEq_pTerm : masse en x et derivée simple en y
+    evolCoeffs[10] = mass
+    evolCoeffs[11] = right_der / dy
+
+    # P EQUATION
+    ### pEq_uTerm : derivée simple en x et masse en y
+    evolCoeffs[12] = right_der / dx
+    evolCoeffs[13] = global_flux_mass
+
+    ### pEq_vTerm : masse en x et derivée simple en y
+    evolCoeffs[14] = global_flux_mass
+    evolCoeffs[15] = right_der / dy
+
+    ### pEq_pTerms
+    evolCoeffs[16] = alpha * h * second_der / dx**2
+    evolCoeffs[17] = mass
+
+    evolCoeffs[18] = mass
+    evolCoeffs[19] = alpha * h * second_der / dy**2
 
 
-####################################################################################################################
+    # LUMPED VERSION : on divise chaque ligne de chaque opérateur par la somme des coeff de la même ligne de la masse
+    # C'est en fait cet opérateur qui apparaît dans l'algorithme
+    for i in range(spacePolynOrder):
+      somme_ligne_i_masse = np.sum(mass[:, i, :])
+      evolCoeffs[:, :, i, :] = evolCoeffs[:, :, i, :] / somme_ligne_i_masse
 
-#                                                 CLASSICAL UPWIND                                                 #
-
-####################################################################################################################
-
+    return evolCoeffs
