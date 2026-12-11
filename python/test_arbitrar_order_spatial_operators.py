@@ -18,8 +18,7 @@ import spatial_operators
 # from plots import makePlots, openGifWriters, closeGifWriters
 import solutions
 from spatial_operators import get_evaluation_of_arbitrar_order_SUPG_weighted_evolution_operator, get_arbitrar_order_SUPG_weighted_evolution_operator_coeffs, \
-                                get_evaluation_of_arbitrar_order_SUPG_weighted_mass_operator, get_arbitrar_order_SUPG_weighted_mass_operator_coeffs, \
-                                get_arbitrar_order_SUPG_evolution_operator_coeffs
+                                get_evaluation_of_arbitrar_order_SUPG_weighted_mass_operator, get_arbitrar_order_SUPG_weighted_mass_operator_coeffs
 from plots import getVisualisationData
 
 
@@ -145,7 +144,7 @@ def test6(X, Y, params): # x^a . (1-x)^b . y^c . (1-y)^d
 
 
 
-def getTestFonctionLagrangeArbitrarOrderInterpolation(xL, xR, yL, yR, Nx, Ny, nGhost, spacePolynOrder, testFonction, params):
+def getTestFonctionLagrangeArbitrarOrderInterpolation(xL, xR, yL, yR, Nx, Ny, nGhost, spacePolynOrder, testFonction, funcParams):
     dx, dy = (xR - xL) / (1. * Nx), (yR - yL) / (1. * Ny)
 
     fTab = np.zeros((6, Nx + 2 * nGhost, Ny + 2 * nGhost, spacePolynOrder, spacePolynOrder))
@@ -157,7 +156,7 @@ def getTestFonctionLagrangeArbitrarOrderInterpolation(xL, xR, yL, yR, Nx, Ny, nG
                 for l in range(spacePolynOrder):
                     x_ik = xL + (i - iMin + (1. * k) / spacePolynOrder) * dx
                     y_jl = yL + (j - jMin + (1. * l) / spacePolynOrder) * dy
-                    fTab[:, i, j, k, l] = testFonction(x_ik, y_jl, params)
+                    fTab[:, i, j, k, l] = testFonction(x_ik, y_jl, funcParams)
 
     return fTab
 
@@ -348,8 +347,8 @@ if (False) :
 
 
 
-if (True) :
-# if (False) :
+# if (True) :
+if (False) :
     xL, xR, yL, yR = 0., 1., 0., 1.
     Nx, Ny = 100, 100
     nGhost = 2
@@ -653,16 +652,22 @@ if (False) :
 
 
 
-# if (True) :
-if (False) :
+if (True) :
+# if (False) :
     # Creation of the grid_parameters dictionnary by hand
     xL, xR = 0., 1.
     yL, yR = 0., 1.
     nGhost = 2
     spacePolynOrder = 2
+    basisChoice = "quadrLGLo"
+    modificationChoice = "highest_accuracy"
     grid_params = {"domain_parameters" : {"xL" : xL, "xR" : xR, "yL" : yL, "yR" : yR}, "mesh_parameters" : {"Nx" : 0, "Ny" : 0, "nGhost" : nGhost}}
-    params = {"grid_parameters" : grid_params, "order" : {"space_polyn_order" : spacePolynOrder}}
+    params = {"grid_parameters" : grid_params, "order" : {"space_polyn_order" : spacePolynOrder}, "basis_choice" : basisChoice}
     alpha = 0.5
+
+    # fonction test et paramètres 
+    testFonction = test5
+    funcParams = 2, 5
     
     
     nList = [100, 200, 400, 800]
@@ -679,18 +684,14 @@ if (False) :
         iMin, iMax, jMin, jMax = gridOp.validGridIndices
         dx, dy = gridOp.steps
         h = gridOp.characteristic_size
-        basisChoice = "basic"
-        modificationChoice = "highest_accuracy"
         evolCoeffs = get_arbitrar_order_SUPG_weighted_evolution_operator_coeffs(basisChoice, modificationChoice, spacePolynOrder, dx, dy, alpha, h)
 
         # print("evolCoeffs : \n ", evolCoeffs)
 
         hList[k] = dx
 
-        testFonction = test5
-
         f, f_x, f_y, f_xx, f_yy, f_xy = \
-            getTestFonctionLagrangeArbitrarOrderInterpolation(xL, xR, yL, yR, n, n, nGhost, spacePolynOrder, testFonction)
+            getTestFonctionLagrangeArbitrarOrderInterpolation(xL, xR, yL, yR, n, n, nGhost, spacePolynOrder, testFonction, funcParams)
 
 
         q1, q2, q3 = np.zeros((3, n + 2 * nGhost, n + 2 * nGhost, spacePolynOrder, spacePolynOrder, 3))
@@ -719,17 +720,35 @@ if (False) :
 
     cross_term_u = "$\\partial_y \\partial_x u$"
     cross_term_v = "$\\partial_x \\partial_y v$"
+
+    # REGRESSIONS POUR LES PENTES :
+    ### abscissas of the observations
+    X_obs = np.ones((len(nList), 2))
+    X_obs[:, 1] = np.log(hList)
+    X_obs_T = np.transpose(X_obs)
+
+    ### values for the different observations
+    Y_obs = np.transpose(np.log(np.array([Error_q1_1, Error_q1_2, Error_q1_3, Error_q2_1, Error_q2_2, Error_q2_3, Error_q3_1, Error_q3_2, Error_q3_3])))
+
+    ### Less square regression
+    A_obs = np.linalg.solve(X_obs_T @ X_obs, X_obs_T @ Y_obs)
+
+
     
     with PdfPages(f"Plots/divF/test_P{spacePolynOrder}_{basisChoice}_{modificationChoice}_operators_") as pdf:
         # Résultats des opérations sur la première composante
         plt.figure()
         plt.title(f"Erreurs en norme $L^{{\\infty}}$ sur les différentes composantes de $\\widetilde{{\\nabla}} f$ \n \
                   P{spacePolynOrder} {basisChoice} {modificationChoice} avec v = p = 0")
-        plt.plot(hList, Error_q1_1, label="$\\partial^2_x u$", marker="o")
-        plt.plot(hList, Error_q1_2, label=cross_term_u, marker="^")
-        plt.plot(hList, Error_q1_3, label="$\\partial_x u$", marker="s")
-        plt.plot(hList, ( max(Error_q1_1[0], Error_q1_2[0], Error_q1_3[0]) * (hList / hList[0])) / 2., label="pente 1", linestyle="--", alpha=0.5)
-        plt.plot(hList, ( max(Error_q1_1[0], Error_q1_2[0], Error_q1_3[0]) * (hList / hList[0])**2) / 2., label="pente 2", linestyle="--", alpha=0.5)
+        plt.plot(hList, Error_q1_1, label=f"$\\partial^2_x u$ : pente {round(A_obs[1, 0], 3)}", marker="o")
+        plt.plot(hList, Error_q1_2, label=f"{cross_term_u} : pente {round(A_obs[1, 1], 3)}", marker="^")
+        plt.plot(hList, Error_q1_3, label=f"$\\partial_x u$ : pente {round(A_obs[1, 2], 3)}", marker="s")
+        plt.grid(alpha=0.5, ls="--")
+        # plt.plot(hList, Error_q1_1, label="$\\partial^2_x u$", marker="o")
+        # plt.plot(hList, Error_q1_2, label=cross_term_u, marker="^")
+        # plt.plot(hList, Error_q1_3, label="$\\partial_x u$", marker="s")
+        # plt.plot(hList, ( max(Error_q1_1[0], Error_q1_2[0], Error_q1_3[0]) * (hList / hList[0])) / 2., label="pente 1", linestyle="--", alpha=0.5)
+        # plt.plot(hList, ( max(Error_q1_1[0], Error_q1_2[0], Error_q1_3[0]) * (hList / hList[0])**2) / 2., label="pente 2", linestyle="--", alpha=0.5)
         plt.xlabel("h")
         plt.ylabel("error")
         plt.xscale("log")
@@ -741,11 +760,15 @@ if (False) :
         plt.figure()
         plt.title(f"Erreurs en norme $L^{{\\infty}}$ sur les différentes composantes de $\\widetilde{{\\nabla}} f$ \n \
                   P{spacePolynOrder} {basisChoice} {modificationChoice} avec u = p = 0")
-        plt.plot(hList, Error_q2_1, label=cross_term_v, marker="o")
-        plt.plot(hList, Error_q2_2, label="$\\partial^2_y v$", marker="^")
-        plt.plot(hList, Error_q2_3, label="$\\partial_y v$", marker="s")
-        plt.plot(hList, ( max(Error_q2_1[0], Error_q2_2[0], Error_q2_3[0]) * (hList / hList[0])) / 2., label="pente 1", linestyle="--", alpha=0.5)
-        plt.plot(hList, ( max(Error_q2_1[0], Error_q2_2[0], Error_q2_3[0]) * (hList / hList[0])**2) / 2., label="pente 2", linestyle="--", alpha=0.5)
+        plt.plot(hList, Error_q2_1, label=f"{cross_term_v} : pente {round(A_obs[1, 3], 3)}", marker="o")
+        plt.plot(hList, Error_q2_2, label=f"$\\partial^2_y v$ : pente {round(A_obs[1, 4], 3)}", marker="^")
+        plt.plot(hList, Error_q2_3, label=f"$\\partial_y v$ : pente {round(A_obs[1, 5], 3)}", marker="s")
+        plt.grid(alpha=0.5, ls="--")
+        # plt.plot(hList, Error_q2_1, label=cross_term_v, marker="o")
+        # plt.plot(hList, Error_q2_2, label="$\\partial^2_y v$", marker="^")
+        # plt.plot(hList, Error_q2_3, label="$\\partial_y v$", marker="s")
+        # plt.plot(hList, ( max(Error_q2_1[0], Error_q2_2[0], Error_q2_3[0]) * (hList / hList[0])) / 2., label="pente 1", linestyle="--", alpha=0.5)
+        # plt.plot(hList, ( max(Error_q2_1[0], Error_q2_2[0], Error_q2_3[0]) * (hList / hList[0])**2) / 2., label="pente 2", linestyle="--", alpha=0.5)
         plt.xlabel("h")
         plt.ylabel("error")
         plt.xscale("log")
@@ -757,11 +780,15 @@ if (False) :
         plt.figure()
         plt.title(f"Erreurs en norme $L^{{\\infty}}$ sur les différentes composantes de $\\widetilde{{\\nabla}} f$ \n \
                   P{spacePolynOrder} {basisChoice} {modificationChoice} avec u = v = 0")
-        plt.plot(hList, Error_q3_1, label="$\\partial_x p$", marker="o")
-        plt.plot(hList, Error_q3_2, label="$\\partial_y p$", marker="^")
-        plt.plot(hList, Error_q3_3, label="$\\Delta p$", marker="s")
-        plt.plot(hList, ( max(Error_q3_1[0], Error_q3_2[0], Error_q3_3[0]) * (hList / hList[0])) / 2., label="pente 1", linestyle="--", alpha=0.5)
-        plt.plot(hList, ( max(Error_q3_1[0], Error_q3_2[0], Error_q3_3[0]) * (hList / hList[0])**2) / 2., label="pente 2", linestyle="--", alpha=0.5)
+        plt.plot(hList, Error_q3_1, label=f"$\\partial_x p$ : pente {round(A_obs[1, 6], 3)}", marker="o")
+        plt.plot(hList, Error_q3_2, label=f"$\\partial_y p$ : pente {round(A_obs[1, 7], 3)}", marker="^")
+        plt.plot(hList, Error_q3_3, label=f"$\\Delta v$ : pente {round(A_obs[1, 8], 3)}", marker="s")
+        plt.grid(alpha=0.5, ls="--")
+        # plt.plot(hList, Error_q3_1, label="$\\partial_x p$", marker="o")
+        # plt.plot(hList, Error_q3_2, label="$\\partial_y p$", marker="^")
+        # plt.plot(hList, Error_q3_3, label="$\\Delta p$", marker="s")
+        # plt.plot(hList, ( max(Error_q3_1[0], Error_q3_2[0], Error_q3_3[0]) * (hList / hList[0])) / 2., label="pente 1", linestyle="--", alpha=0.5)
+        # plt.plot(hList, ( max(Error_q3_1[0], Error_q3_2[0], Error_q3_3[0]) * (hList / hList[0])**2) / 2., label="pente 2", linestyle="--", alpha=0.5)
         plt.xlabel("h")
         plt.ylabel("error")
         plt.xscale("log")

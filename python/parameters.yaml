@@ -12,7 +12,7 @@ grid_parameters :
 
 
 time_parameters : 
-  end_time : 100.
+  end_time : 1.
   CFL_number : 0.1
 
 
@@ -26,26 +26,26 @@ scheme_choice : 4      # 1 : CLASSICAL FV UPWIND || 2 : LUMPED SUPG || 3 : "À l
                        # -1 : test
 
 order :    # The theoretical order of DeC is min(space_polyn_order+1, 2*sub_time_steps, correction_number)
-  space_polyn_order : 1              # 0 : 1st order w 1st order only routines, 1 : 1st order w arbitrar order routines, etc...
-  sub_time_steps : 1                 # Number of sub timesteps !! 
-  correction_number : 2
+  space_polyn_order : 2              # 0 : 1st order w 1st order only routines, 1 : 1st order w arbitrar order routines, etc...
+  sub_time_steps : 3                 # Number of sub timesteps !! 
+  correction_number : 5
 
 
 basis_choice : "quadrLGLo"               # "basic", "LGLo", "quadrLGLo"
 
 
-modifcation_choice : ""                # "", "highest_accuracy", "GlobalFlux", "test"
+modifcation_choice : "highest_accuracy"                # "", "highest_accuracy", "GlobalFlux", "test"
 
 
-stabilisation_factor : 0.5
+stabilisation_factor : 0.05
 
 
-observables_choices : [2, 7]             # 1: 1d Plots of solutions || 2: 2d Plots of solutions || 3: 2d Plots of norm of the difference
+observables_choices : [8]                # 1: 1d Plots of solutions || 2: 2d Plots of solutions || 3: 2d Plots of norm of the difference
                                          # 4: norms of the approx sol || 5: Errors w/ exact || 6: total mass || 7: Physical Terms
                                          # 8: CV tests || 9: series of tests ||
 
 
-simulation_choice : 3                    # 1: cst || 2 : analytical periodic || 3: stationary vortex
+simulation_choice : 2                    # 1: cst || 2 : analytical periodic || 3: stationary vortex
                                          # 4: cst + perturbation || 5: stationary vortex + pressure perturbation
                                          # 6: 0 + noise || 7: checkerboards
 
@@ -72,7 +72,7 @@ solution_parameters :
 
 plot_parameters :
   # Common parameters
-  plot_loc : "Plots/Tests/Vortex/"
+  plot_loc : "Plots/Tests/smooth_flow/"
   # 2d and 1d plots parameters
   nb_plots : 11             # Counting the initial one ! If < 1 no gif !
   number_visualisation_points : 0
@@ -93,4 +93,4 @@ plot_parameters :
   
   
 
-# "Plots/Tests/smooth_oblique_flow/45_deg/"  "Plots/Tests/random_noise/"  "Plots/Tests/stationary_vortex/C6_vortex/"
+# "Plots/Tests/smooth_flow/45_deg/"  "Plots/Tests/random_noise/"  "Plots/Tests/stationary_vortex/C6_vortex/"

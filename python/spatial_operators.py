@@ -1413,7 +1413,7 @@ def getLGLoElementsStandardOperators(spacePolynOrder):
 
 
 
-def getLGLoElementsStandardOperatorsWithQuadratures(spacePolynOrder):
+def getQuadrLGLoElementsStandardOperators(spacePolynOrder):
     # STANDARDS OPERATORS WITH QUADRATURE : EVERYTHING IS UNCHANGED EXCEPT THE MASS : BECOMES THE LUMPED VERSION
     _, left_der, right_der, second_der = getLGLoElementsStandardOperators(spacePolynOrder)
 
@@ -1466,6 +1466,33 @@ def getBasicLagElementsHighestAccuracyOperators(spacePolynOrder):
 
 
 
+# LES OPERATEURS SONT DECOMPOSES EN 3 : UN QUI AGIT EN +1, UN AUTRE EN 0 ET LE DERNIER EN -1
+# [i+1 coeffs], [i coeffs], [i-1 coeffs]
+def getQuadrLGLoElementsHighestAccuracyOperators(spacePolynOrder):
+    # STANDARDS OPERATORS
+  
+    if spacePolynOrder == 1:
+      ### P1 BASIC LAGRANGE OPERATORS
+      mass = np.array([[[1]], [[4]], [[1]]], dtype=float) / 6.
+      left_der = np.array([[[-1]], [[0]], [[1]]], dtype=float) / 2.
+      right_der = - left_der
+      second_der = np.array([[[-1]], [[2]], [[-1]]], dtype=float)
+
+    elif spacePolynOrder == 2:
+      ### P2 BASIC LAGRANGE HIGHEST ACCURACY OPERATORS
+      mass = np.array([[[0, 0], [0, 0]], [[1, 0], [0, 2]], [[0, 0], [0, 0]]], dtype=float) / 3.
+      left_der = np.array([[[15, -2], [-60, 6]], [[20, -60], [120, -40]], [[-3, 30], [4, -30]]], dtype=float) / 90.
+      right_der = - left_der
+      second_der = np.array([[[1, 0], [-32, 2]], [[30, -16], [-32, 60]], [[1, -16], [0, 2]]], dtype=float) / 9.
+
+    else :
+      raise Exception("getBasicLagElementsStandardOperators : operators not implemented yet")
+    
+
+    return mass, left_der, right_der, second_der
+
+
+
 ####################################################################################################################
 
 #                                  INDIVIDUAL OPERATORS : THE GLOBAL FLUX ONES                                     #
@@ -1475,9 +1502,9 @@ def getBasicLagElementsHighestAccuracyOperators(spacePolynOrder):
 # LES OPERATEURS SONT DECOMPOSES EN 3 : UN QUI AGIT EN +1, UN AUTRE EN 0 ET LE DERNIER EN -1
 # [i+1 coeffs], [i coeffs], [i-1 coeffs]
 
-def getLGLoElementsGlobalFluxOperatorsWithQuadratures(spacePolynOrder):
+def getQuadrLGLoElementsGlobalFluxOperators(spacePolynOrder):
     # STANDARDS OPERATORS WITH QUADRATURE
-    mass, left_der, right_der, second_der = getLGLoElementsStandardOperatorsWithQuadratures(spacePolynOrder)
+    mass, left_der, right_der, second_der = getQuadrLGLoElementsStandardOperators(spacePolynOrder)
 
 
     # globalFlux operators computation :
@@ -1541,7 +1568,13 @@ def get_arbitrar_order_standard_SUPG_weighted_evolution_operator_coeffs(basisCho
       mass, left_der, right_der, second_der = getLGLoElementsStandardOperators(spacePolynOrder)
 
     elif basisChoice == "quadrLGLo" :
-      mass, left_der, right_der, second_der = getLGLoElementsStandardOperatorsWithQuadratures(spacePolynOrder)
+      if modificationChoice == "" :
+        mass, left_der, right_der, second_der = getQuadrLGLoElementsStandardOperators(spacePolynOrder)
+      elif modificationChoice == "highest_accuracy" :
+        mass, left_der, right_der, second_der = getQuadrLGLoElementsHighestAccuracyOperators(spacePolynOrder)
+      else :
+        raise Exception("\n     get_arbitrar_order_standard_SUPG_weighted_evolution_operator_coeffs : \n     The modifcation choice is unreckognized")
+      
 
     else :
       raise Exception("\n     get_arbitrar_order_standard_SUPG_weighted_evolution_operator_coeffs : \n     The basis choice is unreckognized")
@@ -1616,8 +1649,13 @@ def get_arbitrar_order_standard_SUPG_weighted_mass_operator_coeffs(basisChoice, 
       mass, left_der = getLGLoElementsStandardOperators(spacePolynOrder)[0:2]
 
     elif basisChoice == "quadrLGLo" :
-      mass, left_der = getLGLoElementsStandardOperatorsWithQuadratures(spacePolynOrder)[0:2]
-
+      if modificationChoice == "" :
+        mass, left_der = getQuadrLGLoElementsStandardOperators(spacePolynOrder)[0:2]
+      elif modificationChoice == "highest_accuracy" :
+        mass, left_der = getQuadrLGLoElementsHighestAccuracyOperators(spacePolynOrder)[0:2]
+      else :
+        raise Exception("\n     get_arbitrar_order_standard_SUPG_weighted_mass_operator_coeffs : \n     The modifcation choice is unreckognized")
+    
     else :
       raise Exception("\n     get_arbitrar_order_standard_SUPG_weighted_mass_operator_coeffs : \n     The basis choice is unreckognized")
 
@@ -1672,7 +1710,7 @@ def get_arbitrar_order_global_flux_SUPG_weighted_evolution_operator_coeffs(basis
     evolCoeffs = np.zeros((20, 3, spacePolynOrder, spacePolynOrder), dtype=np.float64)
 
     if basisChoice == "quadrLGLo" :
-      mass, left_der, right_der, second_der, global_flux_mass, global_flux_derivative = getLGLoElementsGlobalFluxOperatorsWithQuadratures(spacePolynOrder)
+      mass, left_der, right_der, second_der, global_flux_mass, global_flux_derivative = getQuadrLGLoElementsGlobalFluxOperators(spacePolynOrder)
     else :
       raise Exception("\n     get_arbitrar_order_global_flux_SUPG_weighted_evolution_operator_coeffs : " \
       "\n     The basis choice is unreckognized or not implemented yet !")

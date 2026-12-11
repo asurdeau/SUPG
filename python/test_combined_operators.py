@@ -778,12 +778,13 @@ if (True) :
 
         # Adaptations of stabilisation parameters and dt
         if (testChoice == 5) :
-
+            c = params
             print("Adpatation de dx selon la condition CFL dt < dx / (2 |c|)")
             dt = CFL * min(dx, dy) / (2. * abs(c))
             print("Vérification de la condition CFL : ", dt < dx / (2 * abs(c)))
 
         if (testChoice == 6) :
+            c = params
             print("Adpatation de dx selon la condition CFL dt < dx / (2 |c|)")
             dt = CFL * dx * dy / (abs(c[0]) * dy + abs(c[1]) * dx)
 

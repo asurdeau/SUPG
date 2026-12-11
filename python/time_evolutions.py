@@ -343,6 +343,15 @@ def getConvergenceTest(nList, params):
         axes = (0, 1, 2, 3)
 
     hList = max(xR - xL, yR - yL) / (np.array(nList))
+    compTimesTable = - np.ones(len(nList))
+    compTimesTableStr = []
+
+    params["grid_parameters"]["mesh_parameters"]["Nx"] = 1
+    params["grid_parameters"]["mesh_parameters"]["Ny"] = 1
+    print("Compilation de départ h = 1 || n = 1")
+    deb = time.time()
+    q = getOneApproximateSolution(params)
+    fin = time.time()
 
     i = 0
     for n in nList :
@@ -350,7 +359,11 @@ def getConvergenceTest(nList, params):
         params["grid_parameters"]["mesh_parameters"]["Ny"] = n
 
         print("calcul de solution pour h = "+str(hList[i])+" || n = "+str(n))
+        deb = time.time()
         q = getOneApproximateSolution(params)
+        fin = time.time()
+        compTimesTable[i] = fin - deb
+        print(fin - deb)
 
         gridOp = grid_mod.gridOperator(params)
         X, Y = gridOp.validGrid
@@ -364,6 +377,7 @@ def getConvergenceTest(nList, params):
         print("Erreur sup : ", supErrorsList[i])
         print("Erreur L2 : ", L2ErrorsList[i])
         print()
+        i += 1
 
         # Plotting successive figures
         # if (True) :
@@ -404,7 +418,10 @@ def getConvergenceTest(nList, params):
                 plt.savefig(f"{plotLoc}{filename}.png")
                 plt.close()
 
-        i += 1
+    compTimesTableStr = f"{compTimesTable[0]:>9.3e} | "
+    for k in range(1, len(nList)-1):
+        compTimesTableStr = compTimesTableStr + f"{compTimesTable[k]:>9.3e} | "
+    compTimesTableStr = compTimesTableStr + f"{compTimesTable[len(nList)-1]:>9.3e}"
 
     # Writing content to a file
     with open(f"{plotLoc}Conv_{basisChoice}_{modificationChoice}_P{spacePolynOrder}M{nbSubTimeSteps}C{nbCorrections}.txt", 'a') as f:
@@ -431,7 +448,8 @@ def getConvergenceTest(nList, params):
             ordre_L2_p =  (np.log(L2ErrorsList[k, PRES]) - np.log(L2ErrorsList[k-1, PRES])) / (np.log(hList[k]) - np.log(hList[k-1]))
             # f.write(f"{hList[k]:>12.3e} | {u_finalTime_L2_errors[k]:>14.3e} | {ordre_u:>14.3e} | {v_finalTime_L2_errors[k]:>14.3e} | {ordre_v:>14.3e} | {p_finalTime_L2_errors[k]:>14.3e} | {ordre_p:>14.3e} \n")
             f.write(f"{hList[k]:>12.3e} | {L2ErrorsList[k, XVEL]:>14.3e} | {round(ordre_L2_u, 3):>14} | {L2ErrorsList[k, YVEL]:>14.3e} | {round(ordre_L2_v, 3):>14} | {L2ErrorsList[k, PRES]:>14.3e} | {round(ordre_L2_p, 3):>14} \n")
-        f.write("\n" * 3)
+        f.write("\n" + "Temps de calculs : " + compTimesTableStr + "\n" * 3)
+        # f.write("\n" * 3)
 
 
     # REFERENCE SOLUTION PLOT
